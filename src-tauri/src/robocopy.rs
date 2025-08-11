@@ -40,6 +40,14 @@ pub struct RobocopyOutput {
     pub is_error: bool,
 }
 
+/// Robocopyプロセス終了通知
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RobocopyProcessExit {
+    pub task_id: String,
+    pub exit_code: Option<i32>,
+    pub timestamp: DateTime<Utc>,
+}
+
 /// ストリームからの出力を読み取り、適切なエンコーディングで変換してイベントを送信する
 async fn handle_output_stream<T: AsyncReadExt + Unpin>(
     mut reader: BufReader<T>,
@@ -144,10 +152,28 @@ pub fn start_task(
             });
 
             let task_id_clone = start_info.task_id.clone();
+            let app_handle_process = app_handle.clone();
 
             join_map.spawn(task_id_clone.clone(), async move {
                 let status = child.wait().await;
-                println!("[DEBUG] Robocopyプロセス終了: タスクID={}", task_id_clone);
+                let exit_code = match &status {
+                    Ok(exit_status) => exit_status.code(),
+                    Err(_) => None,
+                };
+                
+                println!("[DEBUG] Robocopyプロセス終了: タスクID={}, 終了コード={:?}", task_id_clone, exit_code);
+                
+                // プロセス終了イベントを送信
+                let exit_event = RobocopyProcessExit {
+                    task_id: task_id_clone.clone(),
+                    exit_code,
+                    timestamp: Utc::now(),
+                };
+                
+                if let Err(e) = app_handle_process.emit("robocopy-process-exit", exit_event) {
+                    eprintln!("[ERROR] プロセス終了イベント送信失敗: {}", e);
+                }
+                
                 status
             });
 

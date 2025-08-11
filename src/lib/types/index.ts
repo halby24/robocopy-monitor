@@ -7,6 +7,12 @@ import type { RobocopyOutput, RobocopyStopResult, RobocopyStartInfo, RobocopySet
 
 export type { RobocopyOutput, RobocopyStopResult, RobocopyStartInfo, RobocopySettings };
 
+export interface RobocopyProcessExit {
+  task_id: string;
+  exit_code: number | null;
+  timestamp: string;
+}
+
 export interface RuntimeTask {
   backupTask: RobocopyTask;
   isRunning: boolean;

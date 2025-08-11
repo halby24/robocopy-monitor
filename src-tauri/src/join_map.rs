@@ -28,8 +28,17 @@ impl CustomJoinMap {
         F: std::future::Future<Output = Result<ExitStatus, io::Error>> + Send + 'static,
     {
         let key_clone = key.clone();
+        let tasks_clone = self.tasks.clone();
         let handle = tauri::async_runtime::spawn(async move {
             let result = future.await;
+            
+            // タスク完了時に自動的にマップから削除
+            {
+                let mut tasks = tasks_clone.lock().unwrap();
+                tasks.remove(&key_clone);
+                println!("[DEBUG] タスク自動削除完了: タスクID={}", key_clone);
+            }
+            
             (key_clone, result)
         });
 

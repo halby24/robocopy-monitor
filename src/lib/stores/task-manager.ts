@@ -1,12 +1,17 @@
 import { writable, derived, get } from 'svelte/store';
-import type { RuntimeTask, RobocopyTask, RobocopyOutput, RobocopyStatus } from '../types';
+import type { RuntimeTask, RobocopyTask, RobocopyOutput, RobocopyStatus, RobocopyProcessExit } from '../types';
 import { configStore } from './config-store';
 import { getRobocopyService, type RobocopySettings } from '../services/RobocopyService';
 import type { Subscription } from 'rxjs';
+import { listen } from '@tauri-apps/api/event';
+import { Result, ok, err } from 'neverthrow';
+import type { TaskManagerError } from '../types/TaskManager.errors';
+import { createTaskManagerInitializationError } from '../types/TaskManager.errors';
 
 class TaskManagerStore {
     private runtimeTasks = writable<RuntimeTask[]>([]);
     private outputSubscription: Subscription | null = null;
+    private processExitUnlisten: (() => void) | null = null;
     private initialized = false;
 
     constructor() {
@@ -30,31 +35,54 @@ class TaskManagerStore {
         ([$runtimeTasks]) => $runtimeTasks.filter(task => task.backupTask.isActive)
     );
 
-    async initialize() {
-        if (this.initialized) return;
+    async initialize(): Promise<Result<void, TaskManagerError>> {
+        if (this.initialized) return ok(undefined);
 
-        // Initialize config store first
-        await configStore.initialize();
+        try {
+            // Initialize config store first
+            await configStore.initialize();
 
-        // Setup output subscription
-        const serviceResult = getRobocopyService();
-        if (serviceResult.isOk()) {
-            const service = serviceResult.value;
-            this.outputSubscription = service.outputs$.subscribe((output: RobocopyOutput) => {
-                this.handleRobocopyOutput(output);
-            });
-        } else {
-            console.error('Failed to initialize RobocopyService:', serviceResult.error);
-        }
-
-        // Sync with config store changes
-        configStore.subscribe((config) => {
-            if (config?.tasks) {
-                this.syncWithConfigTasks(config.tasks);
+            // Setup output subscription
+            const serviceResult = getRobocopyService();
+            if (serviceResult.isOk()) {
+                const service = serviceResult.value;
+                this.outputSubscription = service.outputs$.subscribe((output: RobocopyOutput) => {
+                    this.handleRobocopyOutput(output);
+                });
+            } else {
+                return err(createTaskManagerInitializationError(
+                    'Failed to initialize RobocopyService',
+                    serviceResult.error.message
+                ));
             }
-        });
 
-        this.initialized = true;
+            // Setup process exit event listener
+            try {
+                this.processExitUnlisten = await listen<RobocopyProcessExit>('robocopy-process-exit', (event) => {
+                    this.handleProcessExit(event.payload);
+                });
+            } catch (error) {
+                return err(createTaskManagerInitializationError(
+                    'Failed to setup process exit listener',
+                    error instanceof Error ? error.message : String(error)
+                ));
+            }
+
+            // Sync with config store changes
+            configStore.subscribe((config) => {
+                if (config?.tasks) {
+                    this.syncWithConfigTasks(config.tasks);
+                }
+            });
+
+            this.initialized = true;
+            return ok(undefined);
+        } catch (error) {
+            return err(createTaskManagerInitializationError(
+                'TaskManager initialization failed',
+                error instanceof Error ? error.message : String(error)
+            ));
+        }
     }
 
     private syncWithConfigTasks(configTasks: RobocopyTask[]) {
@@ -99,6 +127,38 @@ class TaskManagerStore {
                         ...task,
                         outputs: newOutputs,
                         status: output.is_error && task.status === 'running' ? 'failed' : task.status
+                    };
+                }
+                return task;
+            });
+        });
+    }
+
+    private handleProcessExit(exitEvent: RobocopyProcessExit) {
+        console.log('Process exit received:', exitEvent);
+        
+        this.runtimeTasks.update(tasks => {
+            return tasks.map(task => {
+                if (task.backupTask.id === exitEvent.task_id) {
+                    // Determine status based on exit code
+                    let status: RobocopyStatus;
+                    if (exitEvent.exit_code === null) {
+                        status = 'failed'; // Process was terminated/killed
+                    } else if (exitEvent.exit_code === 0 || exitEvent.exit_code === 1) {
+                        // Robocopy exit codes: 0 = no files copied, 1 = files copied successfully
+                        status = 'completed';
+                    } else if (exitEvent.exit_code >= 8) {
+                        // Robocopy exit codes >= 8 indicate errors
+                        status = 'failed';
+                    } else {
+                        // Exit codes 2-7 are warnings but operation succeeded
+                        status = 'completed';
+                    }
+
+                    return {
+                        ...task,
+                        isRunning: false,
+                        status
                     };
                 }
                 return task;
@@ -370,6 +430,12 @@ class TaskManagerStore {
             this.outputSubscription.unsubscribe();
             this.outputSubscription = null;
         }
+        
+        if (this.processExitUnlisten) {
+            this.processExitUnlisten();
+            this.processExitUnlisten = null;
+        }
+        
         this.initialized = false;
     }
 }

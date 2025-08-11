@@ -76,6 +76,15 @@ export interface TaskConfigValidationError {
 }
 
 /**
+ * TaskManagerの初期化に失敗した場合のエラー
+ */
+export interface TaskManagerInitializationError {
+  type: 'TASK_MANAGER_INITIALIZATION_ERROR';
+  message: string;
+  cause?: string;
+}
+
+/**
  * TaskManagerで発生しうる全てのエラータイプのユニオン型
  */
 export type TaskManagerError =
@@ -85,7 +94,8 @@ export type TaskManagerError =
   | AllTasksStartFailedError
   | AllTasksStopFailedError
   | RobocopyServiceInternalError
-  | TaskConfigValidationError;
+  | TaskConfigValidationError
+  | TaskManagerInitializationError;
 
 /**
  * エラータイプのガード関数群
@@ -111,6 +121,9 @@ export const isRobocopyServiceInternalError = (error: TaskManagerError): error i
 
 export const isTaskConfigValidationError = (error: TaskManagerError): error is TaskConfigValidationError =>
   error.type === 'TASK_CONFIG_VALIDATION_ERROR';
+
+export const isTaskManagerInitializationError = (error: TaskManagerError): error is TaskManagerInitializationError =>
+  error.type === 'TASK_MANAGER_INITIALIZATION_ERROR';
 
 /**
  * エラーファクトリー関数群
@@ -188,4 +201,13 @@ export const createTaskConfigValidationError = (
   field,
   value,
   taskId
+});
+
+export const createTaskManagerInitializationError = (
+  message: string,
+  cause?: string
+): TaskManagerInitializationError => ({
+  type: 'TASK_MANAGER_INITIALIZATION_ERROR',
+  message,
+  cause
 });
