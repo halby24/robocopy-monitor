@@ -183,7 +183,8 @@ interface FlagsOption {
 type OptionDefinition = SimpleOption | NumberOption | StringOption | FlagsOption;
 
 // RobocopySettingsのキーとオプション定義のマッピング
-const ROBOCOPY_OPTION_MAP: Record<keyof RobocopySettings, OptionDefinition> = {
+// Note: excludeFiles, excludeDirs, includeFollowing are handled separately
+const ROBOCOPY_OPTION_MAP: Partial<Record<keyof RobocopySettings, OptionDefinition>> = {
   // Copy Options - Simple flags
   copySubdirs: { type: 'simple', flag: '/S' },
   copyEmptySubdirs: { type: 'simple', flag: '/E' },
@@ -308,9 +309,6 @@ const ROBOCOPY_OPTION_MAP: Record<keyof RobocopySettings, OptionDefinition> = {
 
   // Complex options requiring custom handling
   includeFiles: { type: 'string', prefix: '' }, // Special handling
-  excludeFiles: { type: 'string', prefix: '/XF' }, // Special handling
-  excludeDirs: { type: 'string', prefix: '/XD' }, // Special handling
-  includeFollowing: { type: 'string', prefix: '/IF' }, // Special handling
   multiThread: { type: 'simple', flag: '/MT' }, // Special handling for optional thread count
   monitor: { type: 'simple', flag: '/MON:1' }, // Special handling for optional interval
   lowFreeSpaceMode: { type: 'simple', flag: '/LFSM' } // Special handling for optional threshold
@@ -544,7 +542,7 @@ class RobocopyService {
    * // 結果: ['/MIR', '/V', '/R:3']
    * ```
    */
-  
+
   /**
    * シンプルなフラグオプション（引数なし）を処理します。
    * @param settings - Robocopy設定
@@ -603,7 +601,7 @@ class RobocopyService {
    */
   private processFilePathItems(input: string | undefined): string[] {
     if (!input || !input.trim()) return [];
-    
+
     return input
       .split(/\s+/)
       .filter((item) => item.trim())
@@ -636,7 +634,7 @@ class RobocopyService {
     this.processStringOptions(settings, options);
 
     // 複雑なオプション処理（カスタム処理が必要なもの）
-    
+
     // File Attributes - コピー対象
     if (settings.copyAll) {
       options.push('/COPYALL');
@@ -716,143 +714,7 @@ class RobocopyService {
       }
     }
 
-
     return options;
-  }
-
-  /**
-   * Robocopyオプション配列をRobocopySettingsオブジェクトに変換
-   *
-   * コマンドライン引数の配列から設定オブジェクトを復元します。
-   * buildRobocopyOptionsの逆操作を行います。
-   *
-   * @param options - Robocopyコマンドライン引数の配列
-   * @returns 復元されたRobocopySettings
-   *
-   * @example
-   * ```typescript
-   * const settings = service.parseRobocopyOptions(['/MIR', '/V', '/R:3']);
-   * // 結果: { mirror: true, verbose: true, retryCount: 3 }
-   * ```
-   */
-  public parseRobocopyOptions(options: string[]): RobocopySettings {
-    const settings: RobocopySettings = {};
-
-    // シンプルなオプション処理用のリバースマップを作成
-    const flagToKey = new Map<string, keyof RobocopySettings>();
-    const prefixToKey = new Map<string, { key: keyof RobocopySettings; type: 'number' | 'string' }>();
-
-    // マップを構築
-    (Object.entries(ROBOCOPY_OPTION_MAP) as Array<[keyof RobocopySettings, OptionDefinition]>).forEach(([key, def]) => {
-      if (def.type === 'simple') {
-        flagToKey.set(def.flag, key);
-      } else if (def.type === 'number' || def.type === 'string') {
-        prefixToKey.set(def.prefix, { key, type: def.type });
-      }
-    });
-
-    options.forEach((option) => {
-      const trimmed = option.trim();
-      const opt = trimmed.toUpperCase();
-
-      // シンプルフラグの処理
-      if (flagToKey.has(opt)) {
-        const key = flagToKey.get(opt)!;
-        (settings as any)[key] = true;
-        return;
-      }
-
-      // プレフィックス付きオプションの処理
-      for (const [prefix, config] of prefixToKey.entries()) {
-        if (opt.startsWith(prefix.toUpperCase())) {
-          const value = trimmed.substring(prefix.length);
-          if (config.type === 'number') {
-            const numValue = parseInt(value);
-            if (!isNaN(numValue)) {
-              (settings as any)[config.key] = numValue;
-            }
-          } else {
-            (settings as any)[config.key] = value;
-          }
-          return;
-        }
-      }
-
-      // 複雑なオプションの個別処理
-      
-      // File Attributes - /COPY: flags
-      if (opt.startsWith('/COPY:')) {
-        const flags = opt.substring(6);
-        if (flags.includes('D')) settings.copyData = true;
-        if (flags.includes('A')) settings.copyAttributes = true;
-        if (flags.includes('T')) settings.copyTimestamps = true;
-        if (flags.includes('S')) settings.copySecurity = true;
-        if (flags.includes('O')) settings.copyOwnership = true;
-        if (flags.includes('U')) settings.copyAuditing = true;
-        if (flags.includes('X')) settings.copyExtendedAttributes = true;
-      }
-
-      // Directory Copy Options - /DCOPY: flags
-      else if (opt.startsWith('/DCOPY:')) {
-        const flags = opt.substring(7);
-        if (flags.includes('D')) settings.dcopyData = true;
-        if (flags.includes('A')) settings.dcopyAttributes = true;
-        if (flags.includes('T')) settings.dcopyTimestamps = true;
-        if (flags.includes('E')) settings.dcopyExtendedAttributes = true;
-        if (flags.includes('X')) settings.dcopySkipAltDataStreams = true;
-      }
-
-      // File Selection - exclude/include with paths
-      else if (opt.startsWith('/XF ')) {
-        const files = trimmed.substring(4).trim();
-        settings.excludeFiles = settings.excludeFiles ? `${settings.excludeFiles} ${files}` : files;
-      }
-      else if (opt.startsWith('/XD ')) {
-        const dirs = trimmed.substring(4).trim();
-        settings.excludeDirs = settings.excludeDirs ? `${settings.excludeDirs} ${dirs}` : dirs;
-      }
-      else if (opt.startsWith('/IF ')) {
-        settings.includeFollowing = trimmed.substring(4);
-      }
-
-      // Performance Options - マルチスレッド
-      else if (opt === '/MT') {
-        settings.multiThread = true;
-      }
-      else if (opt.startsWith('/MT:')) {
-        settings.multiThread = true;
-        const threads = parseInt(opt.substring(4));
-        if (!isNaN(threads)) settings.threadCount = threads;
-      }
-
-      // Monitoring Options
-      else if (opt.startsWith('/MON:')) {
-        settings.monitor = true;
-        const interval = parseInt(opt.substring(5));
-        if (!isNaN(interval)) settings.monitorInterval = interval;
-      }
-      else if (opt.startsWith('/MOT:')) {
-        settings.monitor = true;
-        const runs = parseInt(opt.substring(5));
-        if (!isNaN(runs)) settings.monitorRun = runs;
-      }
-
-      // Low Free Space Mode
-      else if (opt === '/LFSM') {
-        settings.lowFreeSpaceMode = true;
-      }
-      else if (opt.startsWith('/LFSM:')) {
-        settings.lowFreeSpaceMode = true;
-        settings.lowFreeSpaceThreshold = trimmed.substring(6);
-      }
-
-      // Handle include files (patterns without / prefix)
-      else if (!opt.startsWith('/') && opt !== '' && !opt.includes(' ')) {
-        settings.includeFiles = settings.includeFiles ? `${settings.includeFiles} ${option}` : option;
-      }
-    });
-
-    return settings;
   }
 }
 
