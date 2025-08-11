@@ -4,6 +4,7 @@
   import { getRobocopyService } from "../services/RobocopyService";
   import { open } from "@tauri-apps/plugin-dialog";
   import { configStore } from "../stores/config-store";
+  
   interface Props {
     task?: RuntimeTask;
     onTaskStart?: (task: RuntimeTask) => void;
@@ -15,7 +16,7 @@
   }
 
   const { task, onTaskStart, onTaskStop, onTaskRemove, onTaskClearLog, oncancel, onsave }: Props = $props();
-  
+
   let isEditing = $state(false);
 
   let editingTask = $state({
@@ -70,9 +71,9 @@
   // タスクが変更された時に編集フィールドを更新
   $effect(() => {
     if (task) {
-      editingTask.source = task.backupTask.source;
-      editingTask.destination = task.backupTask.destination;
-      editingTask.name = task.backupTask.name;
+      editingTask.source = task.backupTask.source || "";
+      editingTask.destination = task.backupTask.destination || "";
+      editingTask.name = task.backupTask.name || "";
     }
   });
 
@@ -123,9 +124,9 @@
     if (task) {
       // 既存タスクの場合は元の値に戻す
       editingTask = {
-        source: task.backupTask.source,
-        destination: task.backupTask.destination,
-        name: task.backupTask.name,
+        source: task.backupTask.source || "",
+        destination: task.backupTask.destination || "",
+        name: task.backupTask.name || "",
         settings: editingTask.settings // 設定は$effectで復元される
       };
       isEditing = false;
@@ -185,6 +186,89 @@
   function applyPreset(presetKey: keyof typeof optionPresets) {
     editingTask.settings = { ...optionPresets[presetKey] };
   }
+
+  // オプション設定UI用のデータ構造
+  const optionCategories = [
+    {
+      title: "コピーオプション",
+      checkboxes: [
+        { key: "copySubdirs", label: "サブディレクトリをコピー (/S)" },
+        { key: "copyEmptySubdirs", label: "空のサブディレクトリもコピー (/E)" },
+        { key: "mirror", label: "ミラーモード (/MIR)" },
+        { key: "move", label: "移動モード (/MOVE)" },
+        { key: "purge", label: "余分なファイルを削除 (/PURGE)" },
+      ],
+      numbers: [
+        { key: "levels", label: "階層レベル制限 (/LEV):", min: 0, max: 999, placeholder: "指定なし" },
+      ],
+    },
+    {
+      title: "ファイル属性",
+      checkboxes: [
+        { key: "copyAll", label: "全属性をコピー (/COPYALL)" },
+        { key: "sec", label: "セキュリティ属性 (/SEC)" },
+        { key: "copyData", label: "データをコピー (/COPY:D)" },
+        { key: "copyAttributes", label: "属性をコピー (/COPY:A)" },
+        { key: "copyTimestamps", label: "タイムスタンプをコピー (/COPY:T)" },
+        { key: "copySecurity", label: "セキュリティをコピー (/COPY:S)" },
+      ],
+    },
+    {
+      title: "リトライ設定", 
+      numbers: [
+        { key: "retryCount", label: "リトライ回数 (/R):", min: 0, max: 100, placeholder: "1" },
+        { key: "retryWait", label: "リトライ待機時間 (/W) [秒]:", min: 1, max: 3600, placeholder: "30" },
+      ],
+      checkboxes: [
+        { key: "saveRetrySettings", label: "リトライ設定を保存 (/REG)" },
+      ],
+    },
+    {
+      title: "ログ設定",
+      checkboxes: [
+        { key: "verbose", label: "詳細ログ (/V)" },
+        { key: "noProgress", label: "進行状況を非表示 (/NP)" },
+        { key: "listOnly", label: "リストのみ表示 (/L)" },
+        { key: "includeTimestamps", label: "タイムスタンプを含める (/TS)" },
+        { key: "noJobHeader", label: "ジョブヘッダーを非表示 (/NJH)" },
+        { key: "noJobSummary", label: "ジョブサマリーを非表示 (/NJS)" },
+      ],
+    },
+    {
+      title: "ファイル選択",
+      texts: [
+        { key: "includeFiles", label: "包含ファイルパターン:", placeholder: "*.* (すべて)" },
+        { key: "excludeFiles", label: "除外ファイルパターン (/XF):", placeholder: "*.tmp *.log" },
+        { key: "excludeDirs", label: "除外ディレクトリ (/XD):", placeholder: "temp cache" },
+      ],
+      checkboxes: [
+        { key: "excludeJunctions", label: "ジャンクションを除外 (/XJ)" },
+      ],
+    },
+    {
+      title: "パフォーマンス設定",
+      checkboxes: [
+        { key: "multiThread", label: "マルチスレッド (/MT)" },
+        { key: "restartableBackup", label: "再開可能バックアップ (/ZB)" },
+        { key: "unbufferedIO", label: "非バッファIO (/J)" },
+        { key: "compress", label: "ネットワーク圧縮 (/COMPRESS)" },
+      ],
+      conditionalNumbers: [
+        { key: "threadCount", label: "スレッド数 (1-128):", min: 1, max: 128, placeholder: "8", condition: "multiThread" },
+      ],
+    },
+    {
+      title: "ファイルサイズ制限",
+      texts: [
+        { key: "maxFileSize", label: "最大ファイルサイズ (/MAX):", placeholder: "例: 100M, 1G" },
+        { key: "minFileSize", label: "最小ファイルサイズ (/MIN):", placeholder: "例: 1K, 10M" },
+      ],
+      numbers: [
+        { key: "maxAge", label: "最大ファイル経過日数 (/MAXAGE):", min: 0, placeholder: "日数" },
+        { key: "minAge", label: "最小ファイル経過日数 (/MINAGE):", min: 0, placeholder: "日数" },
+      ],
+    },
+  ];
 </script>
 
 {#if !task || isEditing}
@@ -268,7 +352,9 @@
             {buildOptionsPreview(editingTask.settings)}
           </div>
         </div>
-        <div class="flex flex-wrap {task ? 'gap-1' : 'gap-2'}">
+        
+        <!-- プリセットボタン -->
+        <div class="flex flex-wrap {task ? 'gap-1' : 'gap-2'} mb-3">
           <button
             type="button"
             class="btn {task ? 'btn-xs' : 'btn-sm'} btn-outline"
@@ -289,6 +375,100 @@
             class="btn {task ? 'btn-xs' : 'btn-sm'} btn-outline"
             onclick={() => applyPreset("sync_folders")}>フォルダ同期</button
           >
+        </div>
+        
+        <!-- 詳細オプション設定 -->
+        <div class="collapse collapse-plus bg-base-100 {task ? 'text-sm' : ''}">
+          <input type="checkbox" /> 
+          <div class="collapse-title {task ? 'text-sm' : 'text-base'} font-medium">
+            詳細オプション設定
+          </div>
+          <div class="collapse-content">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              
+              {#each optionCategories as category}
+                <div class="card bg-base-200 shadow-sm">
+                  <div class="card-body p-3">
+                    <h4 class="card-title {task ? 'text-sm' : 'text-base'}">{category.title}</h4>
+                    
+                    <!-- チェックボックス項目 -->
+                    {#if category.checkboxes}
+                      {#each category.checkboxes as checkbox}
+                        <div class="form-control">
+                          <label class="label cursor-pointer justify-start gap-2">
+                            <input 
+                              type="checkbox" 
+                              class="checkbox {task ? 'checkbox-xs' : 'checkbox-sm'}" 
+                              bind:checked={editingTask.settings[checkbox.key]} 
+                            />
+                            <span class="label-text {task ? 'text-xs' : 'text-sm'}">{checkbox.label}</span> 
+                          </label>
+                        </div>
+                      {/each}
+                    {/if}
+                    
+                    <!-- 数値入力項目 -->
+                    {#if category.numbers}
+                      {#each category.numbers as number}
+                        <div class="form-control">
+                          <label class="label {task ? 'py-1' : ''}">      
+                            <span class="label-text {task ? 'text-xs' : 'text-sm'}">{number.label}</span>
+                          </label>
+                          <input 
+                            type="number" 
+                            min={number.min || 0}
+                            max={number.max || undefined}
+                            placeholder={number.placeholder || ""}
+                            class="input input-bordered {task ? 'input-xs' : 'input-sm'}" 
+                            bind:value={editingTask.settings[number.key]} 
+                          />
+                        </div>
+                      {/each}
+                    {/if}
+                    
+                    <!-- テキスト入力項目 -->
+                    {#if category.texts}
+                      {#each category.texts as text}
+                        <div class="form-control">
+                          <label class="label {task ? 'py-1' : ''}">      
+                            <span class="label-text {task ? 'text-xs' : 'text-sm'}">{text.label}</span>
+                          </label>
+                          <input 
+                            type="text" 
+                            placeholder={text.placeholder || ""}
+                            class="input input-bordered {task ? 'input-xs' : 'input-sm'}" 
+                            bind:value={editingTask.settings[text.key]} 
+                          />
+                        </div>
+                      {/each}
+                    {/if}
+                    
+                    <!-- 条件付き数値入力項目 -->
+                    {#if category.conditionalNumbers}
+                      {#each category.conditionalNumbers as condNumber}
+                        {#if editingTask.settings[condNumber.condition]}
+                          <div class="form-control ml-4">
+                            <label class="label {task ? 'py-1' : ''}">      
+                              <span class="label-text {task ? 'text-xs' : 'text-sm'}">{condNumber.label}</span>
+                            </label>
+                            <input 
+                              type="number" 
+                              min={condNumber.min || 0}
+                              max={condNumber.max || undefined}
+                              placeholder={condNumber.placeholder || ""}
+                              class="input input-bordered {task ? 'input-xs' : 'input-sm'}" 
+                              bind:value={editingTask.settings[condNumber.key]} 
+                            />
+                          </div>
+                        {/if}
+                      {/each}
+                    {/if}
+                    
+                  </div>
+                </div>
+              {/each}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -337,7 +517,7 @@
       <button class="btn btn-neutral btn-sm" onclick={() => onTaskRemove?.(task.backupTask.id)}>削除</button>
     </div>
   </div>
-  
+
   <!-- 出力ログ -->
   {#if task.outputs.length > 0}
     <div class="mt-4">
