@@ -615,14 +615,16 @@ class RobocopyService {
   }
 
   /**
-   * ファイルパスや名前のリストを処理し、適切にクォートして単一のオプションとして結合します。
+   * ファイルパスや名前のリストを処理し、適切にクォートして個別のオプション要素として返します。
    * @param input - スペース区切りの入力文字列（undefinedも許容）
    * @param optionPrefix - オプションのプレフィックス（例: '/XF', '/XD'）
-   * @returns 処理されたオプション文字列、または空文字列
+   * @returns 処理されたオプション要素の配列
    */
-  private processFilePathOption(input: string | undefined, optionPrefix: string): string {
+  private processFilePathOption(input: string | undefined, optionPrefix: string): string[] {
     const items = this.processFilePathItems(input);
-    return items.length > 0 ? `${optionPrefix} ${items.join(' ')}` : '';
+    if (items.length === 0) return [];
+    
+    return [optionPrefix, ...items];
   }
 
   public buildRobocopyOptions(settings: RobocopySettings): string[] {
@@ -674,14 +676,14 @@ class RobocopyService {
     }
 
     // File/Directory exclusion using common processing
-    const excludeFilesOption = this.processFilePathOption(settings.excludeFiles, '/XF');
-    if (excludeFilesOption) options.push(excludeFilesOption);
+    const excludeFilesOptions = this.processFilePathOption(settings.excludeFiles, '/XF');
+    options.push(...excludeFilesOptions);
 
-    const excludeDirsOption = this.processFilePathOption(settings.excludeDirs, '/XD');
-    if (excludeDirsOption) options.push(excludeDirsOption);
+    const excludeDirsOptions = this.processFilePathOption(settings.excludeDirs, '/XD');
+    options.push(...excludeDirsOptions);
 
-    const includeFollowingOption = this.processFilePathOption(settings.includeFollowing, '/IF');
-    if (includeFollowingOption) options.push(includeFollowingOption);
+    const includeFollowingOptions = this.processFilePathOption(settings.includeFollowing, '/IF');
+    options.push(...includeFollowingOptions);
 
     // Performance Options - マルチスレッド
     if (settings.multiThread) {

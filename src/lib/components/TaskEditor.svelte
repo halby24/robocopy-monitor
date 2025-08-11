@@ -701,10 +701,12 @@
         <h3 class="text-base font-semibold">ログ出力 ({task.outputs.length}行)</h3>
         <button class="btn btn-neutral btn-xs" onclick={() => onTaskClearLog?.(task.backupTask.id)}>ログをクリア</button>
       </div>
-      <div class="mockup-code bg-base-300 text-sm max-h-72 overflow-y-auto" id="output-{task.backupTask.id}">
-        {#each task.outputs.slice(-50) as output}
-          <pre class="text-xs leading-relaxed {output.is_error ? 'text-error' : 'text-base-content'} flex gap-2"><code><span class="text-base-content/60 min-w-20">{new Date(output.timestamp).toLocaleTimeString()}</span><span class="flex-1 break-all">{output.line}</span></code></pre>
-        {/each}
+      <div class="mockup-code bg-base-300 text-sm">
+        <div class="max-h-72 overflow-y-auto" id="output-{task.backupTask.id}">
+          {#each task.outputs.slice(-50) as output}
+            <pre class="text-xs leading-relaxed {output.is_error ? 'text-error' : 'text-base-content'} flex gap-2"><code><span class="text-base-content/60 min-w-20">{new Date(output.timestamp).toLocaleTimeString()}</span><span class="flex-1 break-all">{output.line}</span></code></pre>
+          {/each}
+        </div>
       </div>
     </div>
   {/if}

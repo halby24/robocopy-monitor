@@ -37,6 +37,9 @@
 
   async function startTask(task: RuntimeTask) {
     try {
+      // 開始時にログをクリア
+      clearTaskLog(task.backupTask.id);
+      
       // タスクマネージャーに委譲（保存された設定を使用）
       const result = await taskManager.startTaskWithStoredSettings(task.backupTask.id);
       if (!result.success) {
