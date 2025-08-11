@@ -30,30 +30,75 @@
     name: task?.backupTask.name || "",
   });
 
-  const optionPresets: Record<string, RobocopySettings> = {
+  // プリセット定義の型
+  interface PresetDefinition {
+    label: string;
+    description: string;
+    settings: RobocopySettings;
+    variant?: 'default' | 'info' | 'warning' | 'error';
+  }
+
+  const optionPresets: Record<string, PresetDefinition> = {
     mirror: {
-      mirror: true,
-      retryCount: 3,
-      retryWait: 10,
+      label: "ミラー",
+      description: "完全同期（削除も含む）",
+      settings: {
+        mirror: true,
+        retryCount: 3,
+        retryWait: 10,
+      },
     },
     copy_new: {
-      copySubdirs: true,
-      retryCount: 3,
-      retryWait: 10,
+      label: "新しいファイルのみ",
+      description: "新規・更新ファイルのみコピー",
+      settings: {
+        copySubdirs: true,
+        retryCount: 3,
+        retryWait: 10,
+      },
     },
     backup_full: {
-      mirror: true,
-      retryCount: 3,
-      retryWait: 10,
-      verbose: true,
+      label: "フルバックアップ",
+      description: "詳細ログ付き完全バックアップ",
+      settings: {
+        mirror: true,
+        retryCount: 3,
+        retryWait: 10,
+        verbose: true,
+      },
     },
     sync_folders: {
-      mirror: true,
-      retryCount: 1,
-      retryWait: 1,
-      excludeDirs: "$RECYCLE.BIN 'System Volume Information'",
+      label: "フォルダ同期",
+      description: "システムフォルダ除外同期",
+      settings: {
+        mirror: true,
+        retryCount: 1,
+        retryWait: 1,
+        excludeDirs: "$RECYCLE.BIN 'System Volume Information'",
+      },
+    },
+    test_mode: {
+      label: "テストモード",
+      description: "実際にコピーせず動作確認のみ",
+      variant: 'info',
+      settings: {
+        copySubdirs: true,
+        listOnly: true,
+        verbose: true,
+        retryCount: 1,
+        retryWait: 1,
+      },
     },
   };
+
+  // プリセットキーの配列（表示順序制御用）
+  const presetOrder: (keyof typeof optionPresets)[] = [
+    'mirror',
+    'copy_new', 
+    'backup_full',
+    'sync_folders',
+    'test_mode'
+  ];
 
   // タスクが提供された場合、保存されたオプションから設定を復元
   $effect(() => {
@@ -184,7 +229,23 @@
   }
 
   function applyPreset(presetKey: keyof typeof optionPresets) {
-    editingTask.settings = { ...optionPresets[presetKey] };
+    const preset = optionPresets[presetKey];
+    if (preset) {
+      editingTask.settings = { ...preset.settings };
+    }
+  }
+
+  // プリセットボタンのバリアント取得
+  function getButtonVariant(presetKey: string): string {
+    const preset = optionPresets[presetKey];
+    const variant = preset?.variant || 'default';
+    
+    switch (variant) {
+      case 'info': return 'btn-info';
+      case 'warning': return 'btn-warning';
+      case 'error': return 'btn-error';
+      default: return '';
+    }
   }
 
   // オプション設定UI用のデータ構造
@@ -355,26 +416,20 @@
         
         <!-- プリセットボタン -->
         <div class="flex flex-wrap {task ? 'gap-1' : 'gap-2'} mb-3">
-          <button
-            type="button"
-            class="btn {task ? 'btn-xs' : 'btn-sm'} btn-outline"
-            onclick={() => applyPreset("mirror")}>ミラー</button
-          >
-          <button
-            type="button"
-            class="btn {task ? 'btn-xs' : 'btn-sm'} btn-outline"
-            onclick={() => applyPreset("copy_new")}>新しいファイルのみ</button
-          >
-          <button
-            type="button"
-            class="btn {task ? 'btn-xs' : 'btn-sm'} btn-outline"
-            onclick={() => applyPreset("backup_full")}>フルバックアップ</button
-          >
-          <button
-            type="button"
-            class="btn {task ? 'btn-xs' : 'btn-sm'} btn-outline"
-            onclick={() => applyPreset("sync_folders")}>フォルダ同期</button
-          >
+          {#each presetOrder as presetKey}
+            {#if optionPresets[presetKey]}
+              {@const preset = optionPresets[presetKey]}
+              <div class="tooltip tooltip-bottom" data-tip={preset.description}>
+                <button
+                  type="button"
+                  class="btn {task ? 'btn-xs' : 'btn-sm'} btn-outline {getButtonVariant(presetKey)}"
+                  onclick={() => applyPreset(presetKey)}
+                >
+                  {preset.label}
+                </button>
+              </div>
+            {/if}
+          {/each}
         </div>
         
         <!-- 詳細オプション設定 -->
@@ -399,7 +454,7 @@
                             <input 
                               type="checkbox" 
                               class="checkbox {task ? 'checkbox-xs' : 'checkbox-sm'}" 
-                              bind:checked={editingTask.settings[checkbox.key]} 
+                              bind:checked={editingTask.settings[checkbox.key as keyof RobocopySettings] as boolean} 
                             />
                             <span class="label-text {task ? 'text-xs' : 'text-sm'}">{checkbox.label}</span> 
                           </label>
@@ -411,16 +466,17 @@
                     {#if category.numbers}
                       {#each category.numbers as number}
                         <div class="form-control">
-                          <label class="label {task ? 'py-1' : ''}">      
+                          <label class="label {task ? 'py-1' : ''}" for="{number.key}-{task?.backupTask.id || 'new'}">      
                             <span class="label-text {task ? 'text-xs' : 'text-sm'}">{number.label}</span>
                           </label>
                           <input 
+                            id="{number.key}-{task?.backupTask.id || 'new'}"
                             type="number" 
                             min={number.min || 0}
-                            max={number.max || undefined}
+                            max={('max' in number) ? number.max : undefined}
                             placeholder={number.placeholder || ""}
                             class="input input-bordered {task ? 'input-xs' : 'input-sm'}" 
-                            bind:value={editingTask.settings[number.key]} 
+                            bind:value={editingTask.settings[number.key as keyof RobocopySettings] as number} 
                           />
                         </div>
                       {/each}
@@ -430,14 +486,15 @@
                     {#if category.texts}
                       {#each category.texts as text}
                         <div class="form-control">
-                          <label class="label {task ? 'py-1' : ''}">      
+                          <label class="label {task ? 'py-1' : ''}" for="{text.key}-{task?.backupTask.id || 'new'}">      
                             <span class="label-text {task ? 'text-xs' : 'text-sm'}">{text.label}</span>
                           </label>
                           <input 
+                            id="{text.key}-{task?.backupTask.id || 'new'}"
                             type="text" 
                             placeholder={text.placeholder || ""}
                             class="input input-bordered {task ? 'input-xs' : 'input-sm'}" 
-                            bind:value={editingTask.settings[text.key]} 
+                            bind:value={editingTask.settings[text.key as keyof RobocopySettings] as string} 
                           />
                         </div>
                       {/each}
@@ -446,18 +503,19 @@
                     <!-- 条件付き数値入力項目 -->
                     {#if category.conditionalNumbers}
                       {#each category.conditionalNumbers as condNumber}
-                        {#if editingTask.settings[condNumber.condition]}
+                        {#if editingTask.settings[condNumber.condition as keyof RobocopySettings]}
                           <div class="form-control ml-4">
-                            <label class="label {task ? 'py-1' : ''}">      
+                            <label class="label {task ? 'py-1' : ''}" for="{condNumber.key}-{task?.backupTask.id || 'new'}">      
                               <span class="label-text {task ? 'text-xs' : 'text-sm'}">{condNumber.label}</span>
                             </label>
                             <input 
+                              id="{condNumber.key}-{task?.backupTask.id || 'new'}"
                               type="number" 
                               min={condNumber.min || 0}
                               max={condNumber.max || undefined}
                               placeholder={condNumber.placeholder || ""}
                               class="input input-bordered {task ? 'input-xs' : 'input-sm'}" 
-                              bind:value={editingTask.settings[condNumber.key]} 
+                              bind:value={editingTask.settings[condNumber.key as keyof RobocopySettings] as number} 
                             />
                           </div>
                         {/if}

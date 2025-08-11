@@ -93,8 +93,8 @@
   {#if showNewTaskEditor}
     <div class="mb-8">
       <TaskEditor 
-        oncancel={handleEditorCancel} 
-        onsave={handleEditorSave} 
+        oncancel={handleNewTaskCancel} 
+        onsave={handleNewTaskSave} 
       />
     </div>
   {/if}
