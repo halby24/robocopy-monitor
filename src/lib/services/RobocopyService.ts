@@ -159,6 +159,163 @@ export interface RobocopySettings {
   compensateDst?: boolean; // /DST
 }
 
+// Robocopyオプション定義: 設定キーとコマンドラインオプションの対応関係
+interface SimpleOption {
+  type: 'simple';
+  flag: string;
+}
+
+interface NumberOption {
+  type: 'number';
+  prefix: string;
+}
+
+interface StringOption {
+  type: 'string';
+  prefix: string;
+}
+
+interface FlagsOption {
+  type: 'flags';
+  prefix: string;
+}
+
+type OptionDefinition = SimpleOption | NumberOption | StringOption | FlagsOption;
+
+// RobocopySettingsのキーとオプション定義のマッピング
+const ROBOCOPY_OPTION_MAP: Record<keyof RobocopySettings, OptionDefinition> = {
+  // Copy Options - Simple flags
+  copySubdirs: { type: 'simple', flag: '/S' },
+  copyEmptySubdirs: { type: 'simple', flag: '/E' },
+  mirror: { type: 'simple', flag: '/MIR' },
+  move: { type: 'simple', flag: '/MOVE' },
+  purge: { type: 'simple', flag: '/PURGE' },
+
+  // Advanced Copy Options - Simple flags
+  restartableBackup: { type: 'simple', flag: '/ZB' },
+  unbufferedIO: { type: 'simple', flag: '/J' },
+  efsRaw: { type: 'simple', flag: '/EFSRAW' },
+  createTreeOnly: { type: 'simple', flag: '/CREATE' },
+  fatFileNames: { type: 'simple', flag: '/FAT' },
+  disableLongPath: { type: 'simple', flag: '/256' },
+
+  // File Attributes - Simple flags
+  copyAll: { type: 'simple', flag: '/COPYALL' },
+  sec: { type: 'simple', flag: '/SEC' },
+  noCopy: { type: 'simple', flag: '/NOCOPY' },
+  fixSecurity: { type: 'simple', flag: '/SECFIX' },
+  fixTimes: { type: 'simple', flag: '/TIMFIX' },
+
+  // Directory Copy Options - Simple flags
+  noDcopy: { type: 'simple', flag: '/NODCOPY' },
+
+  // Junction/SymLink Options - Simple flags
+  excludeJunctions: { type: 'simple', flag: '/XJ' },
+  excludeJunctionDirs: { type: 'simple', flag: '/XJD' },
+  excludeJunctionFiles: { type: 'simple', flag: '/XJF' },
+  includeModified: { type: 'simple', flag: '/IM' },
+  copyJunctions: { type: 'simple', flag: '/SJ' },
+  copySymLinks: { type: 'simple', flag: '/SL' },
+
+  // Retry Options - Simple flags
+  saveRetrySettings: { type: 'simple', flag: '/REG' },
+  waitForShareNames: { type: 'simple', flag: '/TBD' },
+
+  // Logging Options - Simple flags
+  verbose: { type: 'simple', flag: '/V' },
+  noProgress: { type: 'simple', flag: '/NP' },
+  listOnly: { type: 'simple', flag: '/L' },
+  extraFileInfo: { type: 'simple', flag: '/X' },
+  includeTimestamps: { type: 'simple', flag: '/TS' },
+  includeFullPath: { type: 'simple', flag: '/FP' },
+  sizeInBytes: { type: 'simple', flag: '/BYTES' },
+  noSize: { type: 'simple', flag: '/NS' },
+  noClass: { type: 'simple', flag: '/NC' },
+  noFileList: { type: 'simple', flag: '/NFL' },
+  noDirList: { type: 'simple', flag: '/NDL' },
+  showEta: { type: 'simple', flag: '/ETA' },
+  tee: { type: 'simple', flag: '/TEE' },
+  noJobHeader: { type: 'simple', flag: '/NJH' },
+  noJobSummary: { type: 'simple', flag: '/NJS' },
+  unicode: { type: 'simple', flag: '/UNICODE' },
+
+  // Performance Options - Simple flags
+  noOffload: { type: 'simple', flag: '/NOOFFLOAD' },
+  compress: { type: 'simple', flag: '/COMPRESS' },
+  sparse: { type: 'simple', flag: '/SPARSE' },
+
+  // Network Options - Simple flags
+  restartable: { type: 'simple', flag: '/Z' },
+  backup: { type: 'simple', flag: '/B' },
+
+  // Monitoring Options - Simple flags
+  checkPerFile: { type: 'simple', flag: '/PF' },
+
+  // Job Options - Simple flags
+  quit: { type: 'simple', flag: '/QUIT' },
+  noSourceDir: { type: 'simple', flag: '/NOSD' },
+  noDestDir: { type: 'simple', flag: '/NODD' },
+
+  // Date/Time Options - Simple flags
+  fatFileTimes: { type: 'simple', flag: '/FFT' },
+  compensateDst: { type: 'simple', flag: '/DST' },
+
+  // Number options
+  levels: { type: 'number', prefix: '/LEV:' },
+  maxAge: { type: 'number', prefix: '/MAXAGE:' },
+  minAge: { type: 'number', prefix: '/MINAGE:' },
+  maxLastAccess: { type: 'number', prefix: '/MAXLAD:' },
+  minLastAccess: { type: 'number', prefix: '/MINLAD:' },
+  retryCount: { type: 'number', prefix: '/R:' },
+  retryWait: { type: 'number', prefix: '/W:' },
+  threadCount: { type: 'number', prefix: '/MT:' },
+  interPacketGap: { type: 'number', prefix: '/IPG:' },
+  monitorInterval: { type: 'number', prefix: '/MON:' },
+  monitorRun: { type: 'number', prefix: '/MOT:' },
+
+  // String options
+  maxFileSize: { type: 'string', prefix: '/MAX:' },
+  minFileSize: { type: 'string', prefix: '/MIN:' },
+  addAttributes: { type: 'string', prefix: '/A+:' },
+  removeAttributes: { type: 'string', prefix: '/A-:' },
+  includeAttributes: { type: 'string', prefix: '/IA:' },
+  excludeAttributes: { type: 'string', prefix: '/XA:' },
+  logToFile: { type: 'string', prefix: '/LOG:' },
+  logAppend: { type: 'string', prefix: '/LOG+:' },
+  unilogToFile: { type: 'string', prefix: '/UNILOG:' },
+  unilogAppend: { type: 'string', prefix: '/UNILOG+:' },
+  ioMaxSize: { type: 'string', prefix: '/IoMaxSize:' },
+  ioRate: { type: 'string', prefix: '/IoRate:' },
+  threshold: { type: 'string', prefix: '/Threshold:' },
+  runHours: { type: 'string', prefix: '/RH:' },
+  lowFreeSpaceThreshold: { type: 'string', prefix: '/LFSM:' },
+  jobName: { type: 'string', prefix: '/JOB:' },
+  saveJob: { type: 'string', prefix: '/SAVE:' },
+
+  // Special handling required - not in the map
+  copyData: { type: 'flags', prefix: '/COPY:' },
+  copyAttributes: { type: 'flags', prefix: '/COPY:' },
+  copyTimestamps: { type: 'flags', prefix: '/COPY:' },
+  copySecurity: { type: 'flags', prefix: '/COPY:' },
+  copyOwnership: { type: 'flags', prefix: '/COPY:' },
+  copyAuditing: { type: 'flags', prefix: '/COPY:' },
+  copyExtendedAttributes: { type: 'flags', prefix: '/COPY:' },
+  dcopyData: { type: 'flags', prefix: '/DCOPY:' },
+  dcopyAttributes: { type: 'flags', prefix: '/DCOPY:' },
+  dcopyTimestamps: { type: 'flags', prefix: '/DCOPY:' },
+  dcopyExtendedAttributes: { type: 'flags', prefix: '/DCOPY:' },
+  dcopySkipAltDataStreams: { type: 'flags', prefix: '/DCOPY:' },
+
+  // Complex options requiring custom handling
+  includeFiles: { type: 'string', prefix: '' }, // Special handling
+  excludeFiles: { type: 'string', prefix: '/XF' }, // Special handling
+  excludeDirs: { type: 'string', prefix: '/XD' }, // Special handling
+  includeFollowing: { type: 'string', prefix: '/IF' }, // Special handling
+  multiThread: { type: 'simple', flag: '/MT' }, // Special handling for optional thread count
+  monitor: { type: 'simple', flag: '/MON:1' }, // Special handling for optional interval
+  lowFreeSpaceMode: { type: 'simple', flag: '/LFSM' } // Special handling for optional threshold
+};
+
 /**
  * Robocopyプロセス管理サービス
  *
@@ -389,6 +546,57 @@ class RobocopyService {
    */
   
   /**
+   * シンプルなフラグオプション（引数なし）を処理します。
+   * @param settings - Robocopy設定
+   * @param options - 追加先の配列
+   */
+  private processSimpleOptions(settings: RobocopySettings, options: string[]): void {
+    (Object.entries(ROBOCOPY_OPTION_MAP) as Array<[keyof RobocopySettings, OptionDefinition]>)
+      .filter(([_, def]) => def.type === 'simple')
+      .forEach(([key, def]) => {
+        if (settings[key] && def.type === 'simple') {
+          options.push(def.flag);
+        }
+      });
+  }
+
+  /**
+   * 数値引数を持つオプションを処理します。
+   * @param settings - Robocopy設定
+   * @param options - 追加先の配列
+   */
+  private processNumberOptions(settings: RobocopySettings, options: string[]): void {
+    (Object.entries(ROBOCOPY_OPTION_MAP) as Array<[keyof RobocopySettings, OptionDefinition]>)
+      .filter(([_, def]) => def.type === 'number')
+      .forEach(([key, def]) => {
+        const value = settings[key];
+        if (value !== undefined && typeof value === 'number' && def.type === 'number') {
+          // retryWaitは特殊条件（1以上）、その他は0以上
+          const isValid = key === 'retryWait' ? value >= 1 : value >= 0;
+          if (isValid) {
+            options.push(`${def.prefix}${value}`);
+          }
+        }
+      });
+  }
+
+  /**
+   * 文字列引数を持つオプションを処理します。
+   * @param settings - Robocopy設定
+   * @param options - 追加先の配列
+   */
+  private processStringOptions(settings: RobocopySettings, options: string[]): void {
+    (Object.entries(ROBOCOPY_OPTION_MAP) as Array<[keyof RobocopySettings, OptionDefinition]>)
+      .filter(([_, def]) => def.type === 'string')
+      .forEach(([key, def]) => {
+        const value = settings[key];
+        if (value !== undefined && typeof value === 'string' && value.trim() !== '' && def.type === 'string') {
+          options.push(`${def.prefix}${value.trim()}`);
+        }
+      });
+  }
+
+  /**
    * ファイルパスや名前のリストを処理し、適切にクォートします。
    * @param input - スペース区切りの入力文字列（undefinedも許容）
    * @returns 処理されたアイテムの配列
@@ -422,24 +630,13 @@ class RobocopyService {
   public buildRobocopyOptions(settings: RobocopySettings): string[] {
     const options: string[] = [];
 
-    // Copy Options - サブディレクトリ関連
-    if (settings.copySubdirs) options.push('/S');
-    if (settings.copyEmptySubdirs) options.push('/E');
-    if (settings.levels !== undefined && settings.levels > 0) options.push(`/LEV:${settings.levels}`);
+    // 標準オプション処理（簡単なフラグ、数値、文字列）
+    this.processSimpleOptions(settings, options);
+    this.processNumberOptions(settings, options);
+    this.processStringOptions(settings, options);
 
-    // Copy Options - ミラー、移動、削除
-    if (settings.mirror) options.push('/MIR');
-    if (settings.move) options.push('/MOVE');
-    if (settings.purge) options.push('/PURGE');
-
-    // Advanced Copy Options
-    if (settings.restartableBackup) options.push('/ZB');
-    if (settings.unbufferedIO) options.push('/J');
-    if (settings.efsRaw) options.push('/EFSRAW');
-    if (settings.createTreeOnly) options.push('/CREATE');
-    if (settings.fatFileNames) options.push('/FAT');
-    if (settings.disableLongPath) options.push('/256');
-
+    // 複雑なオプション処理（カスタム処理が必要なもの）
+    
     // File Attributes - コピー対象
     if (settings.copyAll) {
       options.push('/COPYALL');
@@ -459,10 +656,6 @@ class RobocopyService {
       }
     }
 
-    if (settings.noCopy) options.push('/NOCOPY');
-    if (settings.fixSecurity) options.push('/SECFIX');
-    if (settings.fixTimes) options.push('/TIMFIX');
-
     // Directory Copy Options
     if (!settings.noDcopy) {
       const dcopyFlags = [];
@@ -474,16 +667,6 @@ class RobocopyService {
       if (dcopyFlags.length > 0 && dcopyFlags.length !== 2) { // デフォルト(DA)以外の場合のみ指定
         options.push(`/DCOPY:${dcopyFlags.join('')}`);
       }
-    } else {
-      options.push('/NODCOPY');
-    }
-
-    // File Attributes Modification
-    if (settings.addAttributes && settings.addAttributes.trim() !== '') {
-      options.push(`/A+:${settings.addAttributes.trim()}`);
-    }
-    if (settings.removeAttributes && settings.removeAttributes.trim() !== '') {
-      options.push(`/A-:${settings.removeAttributes.trim()}`);
     }
 
     // File Selection - インクルード/エクスクルード
@@ -499,63 +682,10 @@ class RobocopyService {
     const excludeDirsOption = this.processFilePathOption(settings.excludeDirs, '/XD');
     if (excludeDirsOption) options.push(excludeDirsOption);
 
-    // File Selection - 属性ベース
-    if (settings.includeAttributes && settings.includeAttributes.trim() !== '') {
-      options.push(`/IA:${settings.includeAttributes.trim()}`);
-    }
-    if (settings.excludeAttributes && settings.excludeAttributes.trim() !== '') {
-      options.push(`/XA:${settings.excludeAttributes.trim()}`);
-    }
+    const includeFollowingOption = this.processFilePathOption(settings.includeFollowing, '/IF');
+    if (includeFollowingOption) options.push(includeFollowingOption);
 
-    // Junction/SymLink Exclusions
-    if (settings.excludeJunctions) options.push('/XJ');
-    if (settings.excludeJunctionDirs) options.push('/XJD');
-    if (settings.excludeJunctionFiles) options.push('/XJF');
-    if (settings.includeModified) options.push('/IM');
-
-    // Date/Size Selection Options
-    if (settings.maxAge !== undefined && settings.maxAge >= 0) options.push(`/MAXAGE:${settings.maxAge}`);
-    if (settings.minAge !== undefined && settings.minAge >= 0) options.push(`/MINAGE:${settings.minAge}`);
-    if (settings.maxLastAccess !== undefined && settings.maxLastAccess >= 0) options.push(`/MAXLAD:${settings.maxLastAccess}`);
-    if (settings.minLastAccess !== undefined && settings.minLastAccess >= 0) options.push(`/MINLAD:${settings.minLastAccess}`);
-    if (settings.maxFileSize && settings.maxFileSize.trim() !== '') options.push(`/MAX:${settings.maxFileSize.trim()}`);
-    if (settings.minFileSize && settings.minFileSize.trim() !== '') options.push(`/MIN:${settings.minFileSize.trim()}`);
-
-    // Symbolic Links and Junctions
-    if (settings.copyJunctions) options.push('/SJ');
-    if (settings.copySymLinks) options.push('/SL');
-
-    // Retry Options
-    if (settings.retryCount !== undefined && settings.retryCount >= 0)
-      options.push(`/R:${settings.retryCount}`);
-    if (settings.retryWait !== undefined && settings.retryWait >= 1)
-      options.push(`/W:${settings.retryWait}`);
-    if (settings.saveRetrySettings) options.push('/REG');
-    if (settings.waitForShareNames) options.push('/TBD');
-
-    // Logging Options
-    if (settings.verbose) options.push('/V');
-    if (settings.noProgress) options.push('/NP');
-    if (settings.listOnly) options.push('/L');
-    if (settings.extraFileInfo) options.push('/X');
-    if (settings.includeTimestamps) options.push('/TS');
-    if (settings.includeFullPath) options.push('/FP');
-    if (settings.sizeInBytes) options.push('/BYTES');
-    if (settings.noSize) options.push('/NS');
-    if (settings.noClass) options.push('/NC');
-    if (settings.noFileList) options.push('/NFL');
-    if (settings.noDirList) options.push('/NDL');
-    if (settings.showEta) options.push('/ETA');
-    if (settings.logToFile && settings.logToFile.trim() !== '') options.push(`/LOG:${settings.logToFile.trim()}`);
-    if (settings.logAppend && settings.logAppend.trim() !== '') options.push(`/LOG+:${settings.logAppend.trim()}`);
-    if (settings.unilogToFile && settings.unilogToFile.trim() !== '') options.push(`/UNILOG:${settings.unilogToFile.trim()}`);
-    if (settings.unilogAppend && settings.unilogAppend.trim() !== '') options.push(`/UNILOG+:${settings.unilogAppend.trim()}`);
-    if (settings.tee) options.push('/TEE');
-    if (settings.noJobHeader) options.push('/NJH');
-    if (settings.noJobSummary) options.push('/NJS');
-    if (settings.unicode) options.push('/UNICODE');
-
-    // Performance Options
+    // Performance Options - マルチスレッド
     if (settings.multiThread) {
       if (settings.threadCount && settings.threadCount > 1 && settings.threadCount <= 128) {
         options.push(`/MT:${settings.threadCount}`);
@@ -563,20 +693,8 @@ class RobocopyService {
         options.push('/MT');
       }
     }
-    if (settings.ioMaxSize && settings.ioMaxSize.trim() !== '') options.push(`/IoMaxSize:${settings.ioMaxSize.trim()}`);
-    if (settings.ioRate && settings.ioRate.trim() !== '') options.push(`/IoRate:${settings.ioRate.trim()}`);
-    if (settings.threshold && settings.threshold.trim() !== '') options.push(`/Threshold:${settings.threshold.trim()}`);
-    if (settings.noOffload) options.push('/NOOFFLOAD');
-    if (settings.compress) options.push('/COMPRESS');
-    if (settings.sparse) options.push('/SPARSE');
 
-    // Network Options
-    if (settings.restartable) options.push('/Z');
-    if (settings.backup) options.push('/B');
-    if (settings.interPacketGap !== undefined && settings.interPacketGap > 0)
-      options.push(`/IPG:${settings.interPacketGap}`);
-
-    // Monitoring Options
+    // Monitoring Options - 監視モード
     if (settings.monitor) {
       if (settings.monitorInterval && settings.monitorInterval > 0) {
         options.push(`/MON:${settings.monitorInterval}`);
@@ -588,10 +706,8 @@ class RobocopyService {
         options.push(`/MOT:${settings.monitorRun}`);
       }
     }
-    if (settings.runHours && settings.runHours.trim() !== '') options.push(`/RH:${settings.runHours.trim()}`);
-    if (settings.checkPerFile) options.push('/PF');
 
-    // Low Free Space Mode
+    // Low Free Space Mode - 低空き容量モード
     if (settings.lowFreeSpaceMode) {
       if (settings.lowFreeSpaceThreshold && settings.lowFreeSpaceThreshold.trim() !== '') {
         options.push(`/LFSM:${settings.lowFreeSpaceThreshold.trim()}`);
@@ -600,18 +716,6 @@ class RobocopyService {
       }
     }
 
-    // Job Options
-    if (settings.jobName && settings.jobName.trim() !== '') options.push(`/JOB:${settings.jobName.trim()}`);
-    if (settings.saveJob && settings.saveJob.trim() !== '') options.push(`/SAVE:${settings.saveJob.trim()}`);
-    if (settings.quit) options.push('/QUIT');
-    if (settings.noSourceDir) options.push('/NOSD');
-    if (settings.noDestDir) options.push('/NODD');
-    const includeFollowingOption = this.processFilePathOption(settings.includeFollowing, '/IF');
-    if (includeFollowingOption) options.push(includeFollowingOption);
-
-    // Date/Time Options
-    if (settings.fatFileTimes) options.push('/FFT');
-    if (settings.compensateDst) options.push('/DST');
 
     return options;
   }
@@ -634,33 +738,50 @@ class RobocopyService {
   public parseRobocopyOptions(options: string[]): RobocopySettings {
     const settings: RobocopySettings = {};
 
+    // シンプルなオプション処理用のリバースマップを作成
+    const flagToKey = new Map<string, keyof RobocopySettings>();
+    const prefixToKey = new Map<string, { key: keyof RobocopySettings; type: 'number' | 'string' }>();
+
+    // マップを構築
+    (Object.entries(ROBOCOPY_OPTION_MAP) as Array<[keyof RobocopySettings, OptionDefinition]>).forEach(([key, def]) => {
+      if (def.type === 'simple') {
+        flagToKey.set(def.flag, key);
+      } else if (def.type === 'number' || def.type === 'string') {
+        prefixToKey.set(def.prefix, { key, type: def.type });
+      }
+    });
+
     options.forEach((option) => {
       const trimmed = option.trim();
       const opt = trimmed.toUpperCase();
 
-      // Copy Options
-      if (opt === '/S') settings.copySubdirs = true;
-      else if (opt === '/E') settings.copyEmptySubdirs = true;
-      else if (opt.startsWith('/LEV:')) {
-        const level = parseInt(opt.substring(5));
-        if (!isNaN(level)) settings.levels = level;
+      // シンプルフラグの処理
+      if (flagToKey.has(opt)) {
+        const key = flagToKey.get(opt)!;
+        (settings as any)[key] = true;
+        return;
       }
-      else if (opt === '/MIR') settings.mirror = true;
-      else if (opt === '/MOVE') settings.move = true;
-      else if (opt === '/PURGE') settings.purge = true;
 
-      // Advanced Copy Options
-      else if (opt === '/ZB') settings.restartableBackup = true;
-      else if (opt === '/J') settings.unbufferedIO = true;
-      else if (opt === '/EFSRAW') settings.efsRaw = true;
-      else if (opt === '/CREATE') settings.createTreeOnly = true;
-      else if (opt === '/FAT') settings.fatFileNames = true;
-      else if (opt === '/256') settings.disableLongPath = true;
+      // プレフィックス付きオプションの処理
+      for (const [prefix, config] of prefixToKey.entries()) {
+        if (opt.startsWith(prefix.toUpperCase())) {
+          const value = trimmed.substring(prefix.length);
+          if (config.type === 'number') {
+            const numValue = parseInt(value);
+            if (!isNaN(numValue)) {
+              (settings as any)[config.key] = numValue;
+            }
+          } else {
+            (settings as any)[config.key] = value;
+          }
+          return;
+        }
+      }
 
-      // File Attributes
-      else if (opt === '/COPYALL') settings.copyAll = true;
-      else if (opt === '/SEC') settings.sec = true;
-      else if (opt.startsWith('/COPY:')) {
+      // 複雑なオプションの個別処理
+      
+      // File Attributes - /COPY: flags
+      if (opt.startsWith('/COPY:')) {
         const flags = opt.substring(6);
         if (flags.includes('D')) settings.copyData = true;
         if (flags.includes('A')) settings.copyAttributes = true;
@@ -670,11 +791,8 @@ class RobocopyService {
         if (flags.includes('U')) settings.copyAuditing = true;
         if (flags.includes('X')) settings.copyExtendedAttributes = true;
       }
-      else if (opt === '/NOCOPY') settings.noCopy = true;
-      else if (opt === '/SECFIX') settings.fixSecurity = true;
-      else if (opt === '/TIMFIX') settings.fixTimes = true;
 
-      // Directory Copy Options
+      // Directory Copy Options - /DCOPY: flags
       else if (opt.startsWith('/DCOPY:')) {
         const flags = opt.substring(7);
         if (flags.includes('D')) settings.dcopyData = true;
@@ -683,13 +801,8 @@ class RobocopyService {
         if (flags.includes('E')) settings.dcopyExtendedAttributes = true;
         if (flags.includes('X')) settings.dcopySkipAltDataStreams = true;
       }
-      else if (opt === '/NODCOPY') settings.noDcopy = true;
 
-      // File Attributes Modification
-      else if (opt.startsWith('/A+:')) settings.addAttributes = trimmed.substring(4);
-      else if (opt.startsWith('/A-:')) settings.removeAttributes = trimmed.substring(4);
-
-      // File Selection
+      // File Selection - exclude/include with paths
       else if (opt.startsWith('/XF ')) {
         const files = trimmed.substring(4).trim();
         settings.excludeFiles = settings.excludeFiles ? `${settings.excludeFiles} ${files}` : files;
@@ -698,91 +811,18 @@ class RobocopyService {
         const dirs = trimmed.substring(4).trim();
         settings.excludeDirs = settings.excludeDirs ? `${settings.excludeDirs} ${dirs}` : dirs;
       }
-      else if (opt.startsWith('/IA:')) settings.includeAttributes = trimmed.substring(4);
-      else if (opt.startsWith('/XA:')) settings.excludeAttributes = trimmed.substring(4);
-      else if (opt === '/XJ') settings.excludeJunctions = true;
-      else if (opt === '/XJD') settings.excludeJunctionDirs = true;
-      else if (opt === '/XJF') settings.excludeJunctionFiles = true;
-      else if (opt === '/IM') settings.includeModified = true;
+      else if (opt.startsWith('/IF ')) {
+        settings.includeFollowing = trimmed.substring(4);
+      }
 
-      // Date/Size Selection
-      else if (opt.startsWith('/MAXAGE:')) {
-        const age = parseInt(opt.substring(8));
-        if (!isNaN(age)) settings.maxAge = age;
+      // Performance Options - マルチスレッド
+      else if (opt === '/MT') {
+        settings.multiThread = true;
       }
-      else if (opt.startsWith('/MINAGE:')) {
-        const age = parseInt(opt.substring(8));
-        if (!isNaN(age)) settings.minAge = age;
-      }
-      else if (opt.startsWith('/MAXLAD:')) {
-        const lad = parseInt(opt.substring(8));
-        if (!isNaN(lad)) settings.maxLastAccess = lad;
-      }
-      else if (opt.startsWith('/MINLAD:')) {
-        const lad = parseInt(opt.substring(8));
-        if (!isNaN(lad)) settings.minLastAccess = lad;
-      }
-      else if (opt.startsWith('/MAX:')) settings.maxFileSize = trimmed.substring(5);
-      else if (opt.startsWith('/MIN:')) settings.minFileSize = trimmed.substring(5);
-
-      // Symbolic Links and Junctions
-      else if (opt === '/SJ') settings.copyJunctions = true;
-      else if (opt === '/SL') settings.copySymLinks = true;
-
-      // Retry Options
-      else if (opt.startsWith('/R:')) {
-        const retry = parseInt(opt.substring(3));
-        if (!isNaN(retry)) settings.retryCount = retry;
-      }
-      else if (opt.startsWith('/W:')) {
-        const wait = parseInt(opt.substring(3));
-        if (!isNaN(wait)) settings.retryWait = wait;
-      }
-      else if (opt === '/REG') settings.saveRetrySettings = true;
-      else if (opt === '/TBD') settings.waitForShareNames = true;
-
-      // Logging Options
-      else if (opt === '/V') settings.verbose = true;
-      else if (opt === '/NP') settings.noProgress = true;
-      else if (opt === '/L') settings.listOnly = true;
-      else if (opt === '/X') settings.extraFileInfo = true;
-      else if (opt === '/TS') settings.includeTimestamps = true;
-      else if (opt === '/FP') settings.includeFullPath = true;
-      else if (opt === '/BYTES') settings.sizeInBytes = true;
-      else if (opt === '/NS') settings.noSize = true;
-      else if (opt === '/NC') settings.noClass = true;
-      else if (opt === '/NFL') settings.noFileList = true;
-      else if (opt === '/NDL') settings.noDirList = true;
-      else if (opt === '/ETA') settings.showEta = true;
-      else if (opt.startsWith('/LOG:')) settings.logToFile = trimmed.substring(5);
-      else if (opt.startsWith('/LOG+:')) settings.logAppend = trimmed.substring(6);
-      else if (opt.startsWith('/UNILOG:')) settings.unilogToFile = trimmed.substring(8);
-      else if (opt.startsWith('/UNILOG+:')) settings.unilogAppend = trimmed.substring(9);
-      else if (opt === '/TEE') settings.tee = true;
-      else if (opt === '/NJH') settings.noJobHeader = true;
-      else if (opt === '/NJS') settings.noJobSummary = true;
-      else if (opt === '/UNICODE') settings.unicode = true;
-
-      // Performance Options
-      else if (opt === '/MT') settings.multiThread = true;
       else if (opt.startsWith('/MT:')) {
         settings.multiThread = true;
         const threads = parseInt(opt.substring(4));
         if (!isNaN(threads)) settings.threadCount = threads;
-      }
-      else if (opt.startsWith('/IOMAXSIZE:')) settings.ioMaxSize = trimmed.substring(11);
-      else if (opt.startsWith('/IORATE:')) settings.ioRate = trimmed.substring(8);
-      else if (opt.startsWith('/THRESHOLD:')) settings.threshold = trimmed.substring(11);
-      else if (opt === '/NOOFFLOAD') settings.noOffload = true;
-      else if (opt === '/COMPRESS') settings.compress = true;
-      else if (opt === '/SPARSE') settings.sparse = true;
-
-      // Network Options
-      else if (opt === '/Z') settings.restartable = true;
-      else if (opt === '/B') settings.backup = true;
-      else if (opt.startsWith('/IPG:')) {
-        const gap = parseInt(opt.substring(5));
-        if (!isNaN(gap)) settings.interPacketGap = gap;
       }
 
       // Monitoring Options
@@ -796,27 +836,15 @@ class RobocopyService {
         const runs = parseInt(opt.substring(5));
         if (!isNaN(runs)) settings.monitorRun = runs;
       }
-      else if (opt.startsWith('/RH:')) settings.runHours = trimmed.substring(4);
-      else if (opt === '/PF') settings.checkPerFile = true;
 
       // Low Free Space Mode
-      else if (opt === '/LFSM') settings.lowFreeSpaceMode = true;
+      else if (opt === '/LFSM') {
+        settings.lowFreeSpaceMode = true;
+      }
       else if (opt.startsWith('/LFSM:')) {
         settings.lowFreeSpaceMode = true;
         settings.lowFreeSpaceThreshold = trimmed.substring(6);
       }
-
-      // Job Options
-      else if (opt.startsWith('/JOB:')) settings.jobName = trimmed.substring(5);
-      else if (opt.startsWith('/SAVE:')) settings.saveJob = trimmed.substring(6);
-      else if (opt === '/QUIT') settings.quit = true;
-      else if (opt === '/NOSD') settings.noSourceDir = true;
-      else if (opt === '/NODD') settings.noDestDir = true;
-      else if (opt.startsWith('/IF ')) settings.includeFollowing = trimmed.substring(4);
-
-      // Date/Time Options
-      else if (opt === '/FFT') settings.fatFileTimes = true;
-      else if (opt === '/DST') settings.compensateDst = true;
 
       // Handle include files (patterns without / prefix)
       else if (!opt.startsWith('/') && opt !== '' && !opt.includes(' ')) {

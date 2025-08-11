@@ -101,16 +101,10 @@
     'test_mode'
   ];
 
-  // タスクが提供された場合、保存されたオプションから設定を復元
+  // タスクが提供された場合、保存された設定を復元
   $effect(() => {
     if (task) {
-      const serviceResult = getRobocopyService();
-      if (serviceResult.isOk()) {
-        const restoredSettings = serviceResult.value.parseRobocopyOptions(
-          task.backupTask.options
-        );
-        editingTask.settings = restoredSettings;
-      }
+      editingTask.settings = task.backupTask.settings || {};
     }
   });
 
@@ -132,10 +126,6 @@
       return;
     }
 
-    const options = serviceResult.value.buildRobocopyOptions(
-      editingTask.settings
-    );
-
     if (!task) {
       // 新しいタスクを作成
       const taskId = crypto.randomUUID();
@@ -143,7 +133,7 @@
         id: taskId,
         source: editingTask.source,
         destination: editingTask.destination,
-        options: options,
+        settings: editingTask.settings,
         name:
           editingTask.name ||
           `${editingTask.source} → ${editingTask.destination}`,
@@ -155,7 +145,7 @@
       await configStore.updateTask(task.backupTask.id, {
         source: editingTask.source,
         destination: editingTask.destination,
-        options: options,
+        settings: editingTask.settings,
         name:
           editingTask.name ||
           `${editingTask.source} → ${editingTask.destination}`,
@@ -688,7 +678,7 @@
           現在の設定:
         </div>
         <div class="text-xs text-base-content/60">
-          {task.backupTask.options.join(" ") || "（オプションなし）"}
+          {buildOptionsPreview(task.backupTask.settings)}
         </div>
       </div>
     </div>

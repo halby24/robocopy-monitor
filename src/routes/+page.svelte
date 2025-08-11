@@ -37,8 +37,8 @@
 
   async function startTask(task: RuntimeTask) {
     try {
-      // タスクマネージャーに委譲（保存されたオプションから設定を再構築）
-      const result = await taskManager.startTaskWithStoredOptions(task.backupTask.id);
+      // タスクマネージャーに委譲（保存された設定を使用）
+      const result = await taskManager.startTaskWithStoredSettings(task.backupTask.id);
       if (!result.success) {
         alert(`タスクの開始に失敗しました: ${result.error}`);
       }
@@ -86,7 +86,7 @@
         id: newTaskId,
         source: task.backupTask.source,
         destination: task.backupTask.destination,
-        options: [...task.backupTask.options], // 配列をコピー
+        settings: { ...task.backupTask.settings }, // 設定オブジェクトをコピー
         name: newName,
         isActive: true,
       };

@@ -70,7 +70,7 @@ export async function loadConfig(): Promise<AppConfig> {
         id: task.id || crypto.randomUUID(),
         source: task.source || '',
         destination: task.destination || '',
-        options: task.options || [],
+        settings: task.settings || defaultSettings,
         name: task.name,
         description: task.description,
         isActive: task.isActive !== false,

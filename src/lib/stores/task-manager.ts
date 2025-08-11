@@ -166,7 +166,7 @@ class TaskManagerStore {
         });
     }
 
-    async startTaskWithStoredOptions(taskId: string): Promise<{ success: boolean; error?: string }> {
+    async startTaskWithStoredSettings(taskId: string): Promise<{ success: boolean; error?: string }> {
         try {
             const currentTasks = get(this.runtimeTasks);
             const task = currentTasks.find(t => t.backupTask.id === taskId);
@@ -175,112 +175,11 @@ class TaskManagerStore {
                 return { success: false, error: 'Task not found' };
             }
 
-            // 保存されたオプションからRobocopySettingsを再構築
-            const settings = this.rebuildSettingsFromOptions(task.backupTask.options);
-            
-            return await this.startTask(taskId, settings);
+            return await this.startTask(taskId, task.backupTask.settings);
         } catch (error) {
-            console.error('Failed to start task with stored options:', error);
+            console.error('Failed to start task with stored settings:', error);
             return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };
         }
-    }
-
-    private rebuildSettingsFromOptions(options: string[]): RobocopySettings {
-        const settings: RobocopySettings = {};
-
-        // オプションを解析してRobocopySettingsを再構築
-        options.forEach(option => {
-            switch (option) {
-                case '/MIR':
-                    settings.mirror = true;
-                    break;
-                case '/S':
-                    settings.copySubdirs = true;
-                    break;
-                case '/E':
-                    settings.copyEmptySubdirs = true;
-                    break;
-                case '/V':
-                    settings.verbose = true;
-                    break;
-                case '/NP':
-                    settings.noProgress = true;
-                    break;
-                case '/L':
-                    settings.listOnly = true;
-                    break;
-                case '/MT':
-                    settings.multiThread = true;
-                    break;
-                case '/Z':
-                    settings.restartable = true;
-                    break;
-                case '/B':
-                    settings.backup = true;
-                    break;
-                case '/COPYALL':
-                    settings.copyAll = true;
-                    break;
-                case '/MOVE':
-                    settings.move = true;
-                    break;
-                case '/PURGE':
-                    settings.purge = true;
-                    break;
-                default:
-                    // パラメータ付きオプションの処理
-                    if (option.startsWith('/R:')) {
-                        const retryCount = parseInt(option.substring(3));
-                        if (!isNaN(retryCount)) settings.retryCount = retryCount;
-                    } else if (option.startsWith('/W:')) {
-                        const retryWait = parseInt(option.substring(3));
-                        if (!isNaN(retryWait)) settings.retryWait = retryWait;
-                    } else if (option.startsWith('/MT:')) {
-                        const threadCount = parseInt(option.substring(4));
-                        if (!isNaN(threadCount)) {
-                            settings.multiThread = true;
-                            settings.threadCount = threadCount;
-                        }
-                    } else if (option.startsWith('/COPY:')) {
-                        const copyFlags = option.substring(6);
-                        if (copyFlags.includes('D')) settings.copyData = true;
-                        if (copyFlags.includes('A')) settings.copyAttributes = true;
-                        if (copyFlags.includes('T')) settings.copyTimestamps = true;
-                        if (copyFlags.includes('S')) settings.copySecurity = true;
-                        if (copyFlags.includes('O')) settings.copyOwnership = true;
-                        if (copyFlags.includes('U')) settings.copyAuditing = true;
-                    } else if (option.startsWith('/XF ')) {
-                        const excludeFiles = option.substring(4).trim();
-                        settings.excludeFiles = settings.excludeFiles 
-                            ? `${settings.excludeFiles} ${excludeFiles}` 
-                            : excludeFiles;
-                    } else if (option.startsWith('/XD ')) {
-                        const excludeDir = option.substring(4);
-                        settings.excludeDirs = settings.excludeDirs 
-                            ? `${settings.excludeDirs} ${excludeDir}` 
-                            : excludeDir;
-                    } else if (option.startsWith('/MON:')) {
-                        const monitorInterval = parseInt(option.substring(5));
-                        if (!isNaN(monitorInterval)) {
-                            settings.monitor = true;
-                            settings.monitorInterval = monitorInterval;
-                        }
-                    } else if (option.startsWith('/MOT:')) {
-                        const monitorRun = parseInt(option.substring(5));
-                        if (!isNaN(monitorRun)) {
-                            settings.monitor = true;
-                            settings.monitorRun = monitorRun;
-                        }
-                    }
-                    break;
-            }
-        });
-
-        // デフォルト値を設定
-        if (settings.retryCount === undefined) settings.retryCount = 3;
-        if (settings.retryWait === undefined) settings.retryWait = 10;
-
-        return settings;
     }
 
     async startTask(taskId: string, settings: RobocopySettings): Promise<{ success: boolean; error?: string }> {

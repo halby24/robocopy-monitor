@@ -26,7 +26,7 @@ export interface RobocopyTask {
   id: string;
   source: string;
   destination: string;
-  options: string[];
+  settings: RobocopySettings;
   name?: string;
   description?: string;
   isActive: boolean;
