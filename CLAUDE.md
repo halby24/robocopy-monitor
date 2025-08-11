@@ -78,3 +78,4 @@ robocopy-monitorはTauri 2.0 + SvelteKit + TypeScriptで構築されたWindows�
 - 複数プロセス管理にはCustomJoinMapでタスクIDとJoinHandleのマッピングを使用
 - Tauriプラグイン（dialog、fs、shell、opener）がすでに設定済み
 - このプロジェクトはSvelte5を使用しています
+- **重要**: このプロジェクトはTauri 2.0を使用しています。パーミッション設定はsrc-tauri/capabilities/default.jsonで管理し、tauri.conf.jsonのsecurity.capabilitiesは使用しません（v1の古い形式）

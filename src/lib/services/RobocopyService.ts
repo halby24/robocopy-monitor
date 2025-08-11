@@ -34,7 +34,7 @@ export interface RobocopySettings {
   mirror?: boolean;
   move?: boolean;
   purge?: boolean;
-  
+
   // Advanced Copy Options
   restartableBackup?: boolean; // /ZB
   unbufferedIO?: boolean; // /J
@@ -344,7 +344,6 @@ class RobocopyService {
     const listenerResult = fromPromise(
       listen<RobocopyOutput>('robocopy-output', (event) => {
         const output: RobocopyOutput = event.payload;
-        console.log('📥 Received robocopy output:', output);
         this.outputSubject.next(output);
       }),
       (error) => {
@@ -388,6 +387,38 @@ class RobocopyService {
    * // 結果: ['/MIR', '/V', '/R:3']
    * ```
    */
+  
+  /**
+   * ファイルパスや名前のリストを処理し、適切にクォートします。
+   * @param input - スペース区切りの入力文字列（undefinedも許容）
+   * @returns 処理されたアイテムの配列
+   */
+  private processFilePathItems(input: string | undefined): string[] {
+    if (!input || !input.trim()) return [];
+    
+    return input
+      .split(/\s+/)
+      .filter((item) => item.trim())
+      .map((item) => {
+        const trimmed = item.trim();
+        // Quote items containing spaces or special characters
+        return /[\\/:*?"<>|\s]/.test(trimmed) && !trimmed.startsWith('"') && !trimmed.endsWith('"')
+          ? `"${trimmed}"`
+          : trimmed;
+      });
+  }
+
+  /**
+   * ファイルパスや名前のリストを処理し、適切にクォートして単一のオプションとして結合します。
+   * @param input - スペース区切りの入力文字列（undefinedも許容）
+   * @param optionPrefix - オプションのプレフィックス（例: '/XF', '/XD'）
+   * @returns 処理されたオプション文字列、または空文字列
+   */
+  private processFilePathOption(input: string | undefined, optionPrefix: string): string {
+    const items = this.processFilePathItems(input);
+    return items.length > 0 ? `${optionPrefix} ${items.join(' ')}` : '';
+  }
+
   public buildRobocopyOptions(settings: RobocopySettings): string[] {
     const options: string[] = [];
 
@@ -457,19 +488,16 @@ class RobocopyService {
 
     // File Selection - インクルード/エクスクルード
     if (settings.includeFiles && settings.includeFiles.trim() !== '' && settings.includeFiles !== '*.*') {
-      const includePatterns = settings.includeFiles.split(' ').filter((p) => p.trim());
-      includePatterns.forEach((pattern) => options.push(pattern.trim()));
+      const includePatterns = this.processFilePathItems(settings.includeFiles);
+      includePatterns.forEach((pattern) => options.push(pattern));
     }
 
-    if (settings.excludeFiles && settings.excludeFiles.trim() !== '') {
-      const excludePatterns = settings.excludeFiles.split(' ').filter((p) => p.trim());
-      excludePatterns.forEach((pattern) => options.push(`/XF ${pattern.trim()}`));
-    }
+    // File/Directory exclusion using common processing
+    const excludeFilesOption = this.processFilePathOption(settings.excludeFiles, '/XF');
+    if (excludeFilesOption) options.push(excludeFilesOption);
 
-    if (settings.excludeDirs && settings.excludeDirs.trim() !== '') {
-      const excludeDirs = settings.excludeDirs.split(' ').filter((d) => d.trim());
-      excludeDirs.forEach((dir) => options.push(`/XD ${dir.trim()}`));
-    }
+    const excludeDirsOption = this.processFilePathOption(settings.excludeDirs, '/XD');
+    if (excludeDirsOption) options.push(excludeDirsOption);
 
     // File Selection - 属性ベース
     if (settings.includeAttributes && settings.includeAttributes.trim() !== '') {
@@ -545,13 +573,16 @@ class RobocopyService {
     // Network Options
     if (settings.restartable) options.push('/Z');
     if (settings.backup) options.push('/B');
-    if (settings.interPacketGap !== undefined && settings.interPacketGap > 0) 
+    if (settings.interPacketGap !== undefined && settings.interPacketGap > 0)
       options.push(`/IPG:${settings.interPacketGap}`);
 
     // Monitoring Options
     if (settings.monitor) {
       if (settings.monitorInterval && settings.monitorInterval > 0) {
         options.push(`/MON:${settings.monitorInterval}`);
+      } else {
+        // デフォルトで1分間隔の監視を設定
+        options.push('/MON:1');
       }
       if (settings.monitorRun && settings.monitorRun > 0) {
         options.push(`/MOT:${settings.monitorRun}`);
@@ -575,7 +606,8 @@ class RobocopyService {
     if (settings.quit) options.push('/QUIT');
     if (settings.noSourceDir) options.push('/NOSD');
     if (settings.noDestDir) options.push('/NODD');
-    if (settings.includeFollowing && settings.includeFollowing.trim() !== '') options.push(`/IF ${settings.includeFollowing.trim()}`);
+    const includeFollowingOption = this.processFilePathOption(settings.includeFollowing, '/IF');
+    if (includeFollowingOption) options.push(includeFollowingOption);
 
     // Date/Time Options
     if (settings.fatFileTimes) options.push('/FFT');
@@ -603,8 +635,9 @@ class RobocopyService {
     const settings: RobocopySettings = {};
 
     options.forEach((option) => {
-      const opt = option.trim().toUpperCase();
-      
+      const trimmed = option.trim();
+      const opt = trimmed.toUpperCase();
+
       // Copy Options
       if (opt === '/S') settings.copySubdirs = true;
       else if (opt === '/E') settings.copyEmptySubdirs = true;
@@ -615,7 +648,7 @@ class RobocopyService {
       else if (opt === '/MIR') settings.mirror = true;
       else if (opt === '/MOVE') settings.move = true;
       else if (opt === '/PURGE') settings.purge = true;
-      
+
       // Advanced Copy Options
       else if (opt === '/ZB') settings.restartableBackup = true;
       else if (opt === '/J') settings.unbufferedIO = true;
@@ -623,7 +656,7 @@ class RobocopyService {
       else if (opt === '/CREATE') settings.createTreeOnly = true;
       else if (opt === '/FAT') settings.fatFileNames = true;
       else if (opt === '/256') settings.disableLongPath = true;
-      
+
       // File Attributes
       else if (opt === '/COPYALL') settings.copyAll = true;
       else if (opt === '/SEC') settings.sec = true;
@@ -640,7 +673,7 @@ class RobocopyService {
       else if (opt === '/NOCOPY') settings.noCopy = true;
       else if (opt === '/SECFIX') settings.fixSecurity = true;
       else if (opt === '/TIMFIX') settings.fixTimes = true;
-      
+
       // Directory Copy Options
       else if (opt.startsWith('/DCOPY:')) {
         const flags = opt.substring(7);
@@ -651,27 +684,27 @@ class RobocopyService {
         if (flags.includes('X')) settings.dcopySkipAltDataStreams = true;
       }
       else if (opt === '/NODCOPY') settings.noDcopy = true;
-      
+
       // File Attributes Modification
-      else if (opt.startsWith('/A+:')) settings.addAttributes = opt.substring(4);
-      else if (opt.startsWith('/A-:')) settings.removeAttributes = opt.substring(4);
-      
+      else if (opt.startsWith('/A+:')) settings.addAttributes = trimmed.substring(4);
+      else if (opt.startsWith('/A-:')) settings.removeAttributes = trimmed.substring(4);
+
       // File Selection
       else if (opt.startsWith('/XF ')) {
-        const file = opt.substring(4);
-        settings.excludeFiles = settings.excludeFiles ? `${settings.excludeFiles} ${file}` : file;
+        const files = trimmed.substring(4).trim();
+        settings.excludeFiles = settings.excludeFiles ? `${settings.excludeFiles} ${files}` : files;
       }
       else if (opt.startsWith('/XD ')) {
-        const dir = opt.substring(4);
-        settings.excludeDirs = settings.excludeDirs ? `${settings.excludeDirs} ${dir}` : dir;
+        const dirs = trimmed.substring(4).trim();
+        settings.excludeDirs = settings.excludeDirs ? `${settings.excludeDirs} ${dirs}` : dirs;
       }
-      else if (opt.startsWith('/IA:')) settings.includeAttributes = opt.substring(4);
-      else if (opt.startsWith('/XA:')) settings.excludeAttributes = opt.substring(4);
+      else if (opt.startsWith('/IA:')) settings.includeAttributes = trimmed.substring(4);
+      else if (opt.startsWith('/XA:')) settings.excludeAttributes = trimmed.substring(4);
       else if (opt === '/XJ') settings.excludeJunctions = true;
       else if (opt === '/XJD') settings.excludeJunctionDirs = true;
       else if (opt === '/XJF') settings.excludeJunctionFiles = true;
       else if (opt === '/IM') settings.includeModified = true;
-      
+
       // Date/Size Selection
       else if (opt.startsWith('/MAXAGE:')) {
         const age = parseInt(opt.substring(8));
@@ -689,13 +722,13 @@ class RobocopyService {
         const lad = parseInt(opt.substring(8));
         if (!isNaN(lad)) settings.minLastAccess = lad;
       }
-      else if (opt.startsWith('/MAX:')) settings.maxFileSize = opt.substring(5);
-      else if (opt.startsWith('/MIN:')) settings.minFileSize = opt.substring(5);
-      
+      else if (opt.startsWith('/MAX:')) settings.maxFileSize = trimmed.substring(5);
+      else if (opt.startsWith('/MIN:')) settings.minFileSize = trimmed.substring(5);
+
       // Symbolic Links and Junctions
       else if (opt === '/SJ') settings.copyJunctions = true;
       else if (opt === '/SL') settings.copySymLinks = true;
-      
+
       // Retry Options
       else if (opt.startsWith('/R:')) {
         const retry = parseInt(opt.substring(3));
@@ -707,7 +740,7 @@ class RobocopyService {
       }
       else if (opt === '/REG') settings.saveRetrySettings = true;
       else if (opt === '/TBD') settings.waitForShareNames = true;
-      
+
       // Logging Options
       else if (opt === '/V') settings.verbose = true;
       else if (opt === '/NP') settings.noProgress = true;
@@ -721,15 +754,15 @@ class RobocopyService {
       else if (opt === '/NFL') settings.noFileList = true;
       else if (opt === '/NDL') settings.noDirList = true;
       else if (opt === '/ETA') settings.showEta = true;
-      else if (opt.startsWith('/LOG:')) settings.logToFile = opt.substring(5);
-      else if (opt.startsWith('/LOG+:')) settings.logAppend = opt.substring(6);
-      else if (opt.startsWith('/UNILOG:')) settings.unilogToFile = opt.substring(8);
-      else if (opt.startsWith('/UNILOG+:')) settings.unilogAppend = opt.substring(9);
+      else if (opt.startsWith('/LOG:')) settings.logToFile = trimmed.substring(5);
+      else if (opt.startsWith('/LOG+:')) settings.logAppend = trimmed.substring(6);
+      else if (opt.startsWith('/UNILOG:')) settings.unilogToFile = trimmed.substring(8);
+      else if (opt.startsWith('/UNILOG+:')) settings.unilogAppend = trimmed.substring(9);
       else if (opt === '/TEE') settings.tee = true;
       else if (opt === '/NJH') settings.noJobHeader = true;
       else if (opt === '/NJS') settings.noJobSummary = true;
       else if (opt === '/UNICODE') settings.unicode = true;
-      
+
       // Performance Options
       else if (opt === '/MT') settings.multiThread = true;
       else if (opt.startsWith('/MT:')) {
@@ -737,13 +770,13 @@ class RobocopyService {
         const threads = parseInt(opt.substring(4));
         if (!isNaN(threads)) settings.threadCount = threads;
       }
-      else if (opt.startsWith('/IOMAXSIZE:')) settings.ioMaxSize = opt.substring(11);
-      else if (opt.startsWith('/IORATE:')) settings.ioRate = opt.substring(8);
-      else if (opt.startsWith('/THRESHOLD:')) settings.threshold = opt.substring(11);
+      else if (opt.startsWith('/IOMAXSIZE:')) settings.ioMaxSize = trimmed.substring(11);
+      else if (opt.startsWith('/IORATE:')) settings.ioRate = trimmed.substring(8);
+      else if (opt.startsWith('/THRESHOLD:')) settings.threshold = trimmed.substring(11);
       else if (opt === '/NOOFFLOAD') settings.noOffload = true;
       else if (opt === '/COMPRESS') settings.compress = true;
       else if (opt === '/SPARSE') settings.sparse = true;
-      
+
       // Network Options
       else if (opt === '/Z') settings.restartable = true;
       else if (opt === '/B') settings.backup = true;
@@ -751,7 +784,7 @@ class RobocopyService {
         const gap = parseInt(opt.substring(5));
         if (!isNaN(gap)) settings.interPacketGap = gap;
       }
-      
+
       // Monitoring Options
       else if (opt.startsWith('/MON:')) {
         settings.monitor = true;
@@ -763,28 +796,28 @@ class RobocopyService {
         const runs = parseInt(opt.substring(5));
         if (!isNaN(runs)) settings.monitorRun = runs;
       }
-      else if (opt.startsWith('/RH:')) settings.runHours = opt.substring(4);
+      else if (opt.startsWith('/RH:')) settings.runHours = trimmed.substring(4);
       else if (opt === '/PF') settings.checkPerFile = true;
-      
+
       // Low Free Space Mode
       else if (opt === '/LFSM') settings.lowFreeSpaceMode = true;
       else if (opt.startsWith('/LFSM:')) {
         settings.lowFreeSpaceMode = true;
-        settings.lowFreeSpaceThreshold = opt.substring(6);
+        settings.lowFreeSpaceThreshold = trimmed.substring(6);
       }
-      
+
       // Job Options
-      else if (opt.startsWith('/JOB:')) settings.jobName = opt.substring(5);
-      else if (opt.startsWith('/SAVE:')) settings.saveJob = opt.substring(6);
+      else if (opt.startsWith('/JOB:')) settings.jobName = trimmed.substring(5);
+      else if (opt.startsWith('/SAVE:')) settings.saveJob = trimmed.substring(6);
       else if (opt === '/QUIT') settings.quit = true;
       else if (opt === '/NOSD') settings.noSourceDir = true;
       else if (opt === '/NODD') settings.noDestDir = true;
-      else if (opt.startsWith('/IF ')) settings.includeFollowing = opt.substring(4);
-      
+      else if (opt.startsWith('/IF ')) settings.includeFollowing = trimmed.substring(4);
+
       // Date/Time Options
       else if (opt === '/FFT') settings.fatFileTimes = true;
       else if (opt === '/DST') settings.compensateDst = true;
-      
+
       // Handle include files (patterns without / prefix)
       else if (!opt.startsWith('/') && opt !== '' && !opt.includes(' ')) {
         settings.includeFiles = settings.includeFiles ? `${settings.includeFiles} ${option}` : option;

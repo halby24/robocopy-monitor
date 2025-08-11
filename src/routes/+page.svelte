@@ -72,6 +72,34 @@
     taskManager.clearTaskOutputs(taskId);
   }
 
+  async function duplicateTask(task: RuntimeTask) {
+    try {
+      // 新しいタスクIDを生成
+      const newTaskId = crypto.randomUUID();
+      
+      // タスク名に "(コピー)" を追加
+      const originalName = task.backupTask.name || `${task.backupTask.source} → ${task.backupTask.destination}`;
+      const newName = `${originalName} (コピー)`;
+      
+      // 新しいタスクを作成
+      const duplicatedTask = {
+        id: newTaskId,
+        source: task.backupTask.source,
+        destination: task.backupTask.destination,
+        options: [...task.backupTask.options], // 配列をコピー
+        name: newName,
+        isActive: true,
+      };
+      
+      // configStoreに追加
+      await configStore.addTask(duplicatedTask);
+      
+    } catch (error) {
+      console.error('Failed to duplicate task:', error);
+      alert(`タスクの複製に失敗しました: ${error}`);
+    }
+  }
+
 
   // 自動スクロール機能
   $effect(() => {
@@ -127,6 +155,7 @@
               onTaskStop={stopTask}
               onTaskRemove={removeTask}
               onTaskClearLog={clearTaskLog}
+              onTaskDuplicate={duplicateTask}
             />
           </div>
         </div>

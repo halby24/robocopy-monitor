@@ -250,10 +250,10 @@ class TaskManagerStore {
                         if (copyFlags.includes('O')) settings.copyOwnership = true;
                         if (copyFlags.includes('U')) settings.copyAuditing = true;
                     } else if (option.startsWith('/XF ')) {
-                        const excludeFile = option.substring(4);
+                        const excludeFiles = option.substring(4).trim();
                         settings.excludeFiles = settings.excludeFiles 
-                            ? `${settings.excludeFiles} ${excludeFile}` 
-                            : excludeFile;
+                            ? `${settings.excludeFiles} ${excludeFiles}` 
+                            : excludeFiles;
                     } else if (option.startsWith('/XD ')) {
                         const excludeDir = option.substring(4);
                         settings.excludeDirs = settings.excludeDirs 

@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "mcp__ide__getDiagnostics",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "Bash(pnpm check:*)",
+      "Bash(cargo check:*)"
     ],
     "deny": []
   }

@@ -11,11 +11,12 @@
     onTaskStop?: (task: RuntimeTask) => void;
     onTaskRemove?: (taskId: string) => void;
     onTaskClearLog?: (taskId: string) => void;
+    onTaskDuplicate?: (task: RuntimeTask) => void;
     oncancel?: () => void;
     onsave?: () => void;
   }
 
-  const { task, onTaskStart, onTaskStop, onTaskRemove, onTaskClearLog, oncancel, onsave }: Props = $props();
+  const { task, onTaskStart, onTaskStop, onTaskRemove, onTaskClearLog, onTaskDuplicate, oncancel, onsave }: Props = $props();
 
   let isEditing = $state(false);
 
@@ -258,9 +259,23 @@
         { key: "mirror", label: "ミラーモード (/MIR)" },
         { key: "move", label: "移動モード (/MOVE)" },
         { key: "purge", label: "余分なファイルを削除 (/PURGE)" },
+        { key: "createTreeOnly", label: "フォルダ構造のみ作成 (/CREATE)" },
       ],
       numbers: [
         { key: "levels", label: "階層レベル制限 (/LEV):", min: 0, max: 999, placeholder: "指定なし" },
+      ],
+    },
+    {
+      title: "高度なコピーオプション",
+      checkboxes: [
+        { key: "restartableBackup", label: "再開可能バックアップ (/ZB)" },
+        { key: "restartable", label: "再開可能モード (/Z)" },
+        { key: "backup", label: "バックアップモード (/B)" },
+        { key: "unbufferedIO", label: "非バッファIO (/J)" },
+        { key: "efsRaw", label: "EFS暗号化データをコピー (/EFSRAW)" },
+        { key: "fatFileNames", label: "FAT ファイル名形式 (/FAT)" },
+        { key: "disableLongPath", label: "長いパスを無効化 (/256)" },
+        { key: "sparse", label: "スパースファイル処理 (/SPARSE)" },
       ],
     },
     {
@@ -272,6 +287,63 @@
         { key: "copyAttributes", label: "属性をコピー (/COPY:A)" },
         { key: "copyTimestamps", label: "タイムスタンプをコピー (/COPY:T)" },
         { key: "copySecurity", label: "セキュリティをコピー (/COPY:S)" },
+        { key: "copyOwnership", label: "所有権をコピー (/COPY:O)" },
+        { key: "copyAuditing", label: "監査情報をコピー (/COPY:U)" },
+        { key: "copyExtendedAttributes", label: "拡張属性をコピー (/COPY:X)" },
+        { key: "noCopy", label: "ファイル情報をコピーしない (/NOCOPY)" },
+        { key: "fixSecurity", label: "セキュリティを修正 (/SECFIX)" },
+        { key: "fixTimes", label: "タイムスタンプを修正 (/TIMFIX)" },
+      ],
+      texts: [
+        { key: "addAttributes", label: "属性を追加 (/A+):", placeholder: "RASHCNET" },
+        { key: "removeAttributes", label: "属性を削除 (/A-):", placeholder: "RASHCNETO" },
+      ],
+    },
+    {
+      title: "ディレクトリコピーオプション",
+      checkboxes: [
+        { key: "dcopyData", label: "ディレクトリデータをコピー (/DCOPY:D)" },
+        { key: "dcopyAttributes", label: "ディレクトリ属性をコピー (/DCOPY:A)" },
+        { key: "dcopyTimestamps", label: "ディレクトリタイムスタンプをコピー (/DCOPY:T)" },
+        { key: "dcopyExtendedAttributes", label: "ディレクトリ拡張属性をコピー (/DCOPY:E)" },
+        { key: "dcopySkipAltDataStreams", label: "代替データストリームをスキップ (/DCOPY:X)" },
+        { key: "noDcopy", label: "ディレクトリ情報をコピーしない (/NODCOPY)" },
+      ],
+    },
+    {
+      title: "シンボリックリンクとジャンクション",
+      checkboxes: [
+        { key: "copySymLinks", label: "シンボリックリンクをコピー (/SL)" },
+        { key: "copyJunctions", label: "ジャンクションをコピー (/SJ)" },
+        { key: "excludeJunctions", label: "ジャンクションを除外 (/XJ)" },
+        { key: "excludeJunctionDirs", label: "ジャンクションディレクトリを除外 (/XJD)" },
+        { key: "excludeJunctionFiles", label: "ジャンクションファイルを除外 (/XJF)" },
+      ],
+    },
+    {
+      title: "ファイル選択",
+      texts: [
+        { key: "includeFiles", label: "包含ファイルパターン:", placeholder: "*.* (すべて)" },
+        { key: "excludeFiles", label: "除外ファイルパターン (/XF):", placeholder: "*.tmp *.log" },
+        { key: "excludeDirs", label: "除外ディレクトリ (/XD):", placeholder: "temp cache" },
+        { key: "includeAttributes", label: "包含ファイル属性 (/IA):", placeholder: "RASHCNETO" },
+        { key: "excludeAttributes", label: "除外ファイル属性 (/XA):", placeholder: "RASHCNETO" },
+      ],
+      checkboxes: [
+        { key: "includeModified", label: "変更されたファイルのみ (/IM)" },
+      ],
+    },
+    {
+      title: "日付・サイズ選択",
+      texts: [
+        { key: "maxFileSize", label: "最大ファイルサイズ (/MAX):", placeholder: "例: 100M, 1G" },
+        { key: "minFileSize", label: "最小ファイルサイズ (/MIN):", placeholder: "例: 1K, 10M" },
+      ],
+      numbers: [
+        { key: "maxAge", label: "最大ファイル経過日数 (/MAXAGE):", min: 0, placeholder: "日数" },
+        { key: "minAge", label: "最小ファイル経過日数 (/MINAGE):", min: 0, placeholder: "日数" },
+        { key: "maxLastAccess", label: "最大最終アクセス経過日数 (/MAXLAD):", min: 0, placeholder: "日数" },
+        { key: "minLastAccess", label: "最小最終アクセス経過日数 (/MINLAD):", min: 0, placeholder: "日数" },
       ],
     },
     {
@@ -282,6 +354,7 @@
       ],
       checkboxes: [
         { key: "saveRetrySettings", label: "リトライ設定を保存 (/REG)" },
+        { key: "waitForShareNames", label: "共有名を待機 (/TBD)" },
       ],
     },
     {
@@ -290,43 +363,87 @@
         { key: "verbose", label: "詳細ログ (/V)" },
         { key: "noProgress", label: "進行状況を非表示 (/NP)" },
         { key: "listOnly", label: "リストのみ表示 (/L)" },
+        { key: "extraFileInfo", label: "追加ファイル情報 (/X)" },
         { key: "includeTimestamps", label: "タイムスタンプを含める (/TS)" },
+        { key: "includeFullPath", label: "フルパスを含める (/FP)" },
+        { key: "sizeInBytes", label: "サイズをバイト単位で表示 (/BYTES)" },
+        { key: "noSize", label: "サイズを表示しない (/NS)" },
+        { key: "noClass", label: "ファイルクラスを表示しない (/NC)" },
+        { key: "noFileList", label: "ファイルリストを表示しない (/NFL)" },
+        { key: "noDirList", label: "ディレクトリリストを表示しない (/NDL)" },
+        { key: "showEta", label: "推定残り時間を表示 (/ETA)" },
+        { key: "tee", label: "コンソールとログファイルの両方に出力 (/TEE)" },
         { key: "noJobHeader", label: "ジョブヘッダーを非表示 (/NJH)" },
         { key: "noJobSummary", label: "ジョブサマリーを非表示 (/NJS)" },
+        { key: "unicode", label: "Unicode出力 (/UNICODE)" },
       ],
-    },
-    {
-      title: "ファイル選択",
       texts: [
-        { key: "includeFiles", label: "包含ファイルパターン:", placeholder: "*.* (すべて)" },
-        { key: "excludeFiles", label: "除外ファイルパターン (/XF):", placeholder: "*.tmp *.log" },
-        { key: "excludeDirs", label: "除外ディレクトリ (/XD):", placeholder: "temp cache" },
-      ],
-      checkboxes: [
-        { key: "excludeJunctions", label: "ジャンクションを除外 (/XJ)" },
+        { key: "logToFile", label: "ログファイル (/LOG):", placeholder: "C:\\log\\robocopy.log" },
+        { key: "logAppend", label: "ログファイル（追記）(/LOG+):", placeholder: "C:\\log\\robocopy.log" },
+        { key: "unilogToFile", label: "Unicodeログファイル (/UNILOG):", placeholder: "C:\\log\\robocopy.log" },
+        { key: "unilogAppend", label: "Unicodeログファイル（追記）(/UNILOG+):", placeholder: "C:\\log\\robocopy.log" },
       ],
     },
     {
       title: "パフォーマンス設定",
       checkboxes: [
         { key: "multiThread", label: "マルチスレッド (/MT)" },
-        { key: "restartableBackup", label: "再開可能バックアップ (/ZB)" },
-        { key: "unbufferedIO", label: "非バッファIO (/J)" },
         { key: "compress", label: "ネットワーク圧縮 (/COMPRESS)" },
+        { key: "noOffload", label: "オフロード機能を無効化 (/NOOFFLOAD)" },
+      ],
+      texts: [
+        { key: "ioMaxSize", label: "最大I/Oサイズ (/IoMaxSize):", placeholder: "例: 1M, 64K" },
+        { key: "ioRate", label: "I/O速度制限 (/IoRate):", placeholder: "例: 10M, 1G" },
+        { key: "threshold", label: "ファイルサイズ閾値 (/Threshold):", placeholder: "例: 32M" },
+      ],
+      numbers: [
+        { key: "interPacketGap", label: "パケット間隔 (/IPG) [ミリ秒]:", min: 0, max: 1000, placeholder: "0" },
       ],
       conditionalNumbers: [
         { key: "threadCount", label: "スレッド数 (1-128):", min: 1, max: 128, placeholder: "8", condition: "multiThread" },
       ],
     },
     {
-      title: "ファイルサイズ制限",
-      texts: [
-        { key: "maxFileSize", label: "最大ファイルサイズ (/MAX):", placeholder: "例: 100M, 1G" },
-        { key: "minFileSize", label: "最小ファイルサイズ (/MIN):", placeholder: "例: 1K, 10M" },
+      title: "監視オプション",
+      checkboxes: [
+        { key: "monitor", label: "監視モード (/MON)" },
+        { key: "checkPerFile", label: "ファイル毎にチェック (/PF)" },
       ],
       numbers: [
-        { key: "maxAge", label: "最大ファイル経過日数 (/MAXAGE):", min: 0, placeholder: "日数" },
-        { key: "minAge", label: "最小ファイル経過日数 (/MINAGE):", min: 0, placeholder: "日数" },
+        { key: "monitorInterval", label: "監視間隔 [分]:", min: 1, placeholder: "1" },
+        { key: "monitorRun", label: "実行回数 (/MOT):", min: 1, placeholder: "1" },
+      ],
+      texts: [
+        { key: "runHours", label: "実行時間帯 (/RH):", placeholder: "0900-1700" },
+      ],
+    },
+    {
+      title: "低空き容量モード",
+      checkboxes: [
+        { key: "lowFreeSpaceMode", label: "低空き容量モード (/LFSM)" },
+      ],
+      texts: [
+        { key: "lowFreeSpaceThreshold", label: "空き容量閾値 (/LFSM):", placeholder: "例: 1G, 100M" },
+      ],
+    },
+    {
+      title: "ジョブオプション",
+      checkboxes: [
+        { key: "quit", label: "ジョブ処理後に終了 (/QUIT)" },
+        { key: "noSourceDir", label: "ソースディレクトリを指定しない (/NOSD)" },
+        { key: "noDestDir", label: "宛先ディレクトリを指定しない (/NODD)" },
+      ],
+      texts: [
+        { key: "jobName", label: "ジョブ名 (/JOB):", placeholder: "MyBackupJob" },
+        { key: "saveJob", label: "ジョブ保存 (/SAVE):", placeholder: "MyBackupJob" },
+        { key: "includeFollowing", label: "後続ファイルを含める (/IF):", placeholder: "file1.txt file2.txt" },
+      ],
+    },
+    {
+      title: "日時オプション",
+      checkboxes: [
+        { key: "fatFileTimes", label: "FATファイル時刻処理 (/FFT)" },
+        { key: "compensateDst", label: "夏時間補正 (/DST)" },
       ],
     },
   ];
@@ -564,6 +681,16 @@
           <div class="badge badge-warning">無効</div>
         {/if}
       </div>
+
+      <!-- オプションプレビュー表示 -->
+      <div class="bg-base-200 p-3 rounded-lg mt-3">
+        <div class="text-xs text-base-content/70 mb-1">
+          現在の設定:
+        </div>
+        <div class="text-xs text-base-content/60">
+          {task.backupTask.options.join(" ") || "（オプションなし）"}
+        </div>
+      </div>
     </div>
     <div class="flex gap-2">
       {#if task.isRunning}
@@ -572,6 +699,7 @@
         <button class="btn btn-success btn-sm" onclick={() => onTaskStart?.(task)}>開始</button>
       {/if}
       <button class="btn btn-outline btn-sm" onclick={startEdit}>編集</button>
+      <button class="btn btn-info btn-sm" onclick={() => onTaskDuplicate?.(task)}>複製</button>
       <button class="btn btn-neutral btn-sm" onclick={() => onTaskRemove?.(task.backupTask.id)}>削除</button>
     </div>
   </div>
