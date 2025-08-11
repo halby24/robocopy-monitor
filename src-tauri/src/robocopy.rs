@@ -1,10 +1,13 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::process::Stdio;
+use std::sync::Arc;
 use tauri::{AppHandle, Emitter};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, BufReader},
     process::Command,
+    sync::Mutex,
+    time::{interval, Duration},
 };
 use uuid::Uuid;
 use encoding_rs::{SHIFT_JIS, UTF_8};
@@ -48,10 +51,34 @@ pub struct RobocopyProcessExit {
     pub timestamp: DateTime<Utc>,
 }
 
-/// ストリームからの出力を読み取り、適切なエンコーディングで変換してイベントを送信する
+/// 出力行のバッファ（プール用）
+#[derive(Debug, Clone)]
+struct OutputBuffer {
+    outputs: Vec<RobocopyOutput>,
+}
+
+impl OutputBuffer {
+    fn new() -> Self {
+        Self { outputs: Vec::new() }
+    }
+    
+    fn add(&mut self, output: RobocopyOutput) {
+        self.outputs.push(output);
+    }
+    
+    fn drain(&mut self) -> Vec<RobocopyOutput> {
+        std::mem::take(&mut self.outputs)
+    }
+    
+    fn is_empty(&self) -> bool {
+        self.outputs.is_empty()
+    }
+}
+
+/// ストリームからの出力を読み取り、適切なエンコーディングで変換してバッファに追加する
 async fn handle_output_stream<T: AsyncReadExt + Unpin>(
     mut reader: BufReader<T>,
-    app_handle: AppHandle,
+    output_buffer: Arc<Mutex<OutputBuffer>>,
     task_id: String,
     is_error: bool,
 ) {
@@ -92,14 +119,80 @@ async fn handle_output_stream<T: AsyncReadExt + Unpin>(
                     timestamp: Utc::now(),
                     is_error,
                 };
-                if let Err(e) = app_handle.emit("robocopy-output", output) {
-                    eprintln!("[ERROR] イベント送信失敗: {}", e);
-                }
+                
+                // バッファに追加
+                let mut buffer = output_buffer.lock().await;
+                buffer.add(output);
             }
             Err(e) => {
                 let stream_type = if is_error { "STDERR" } else { "STDOUT" };
                 eprintln!("[ERROR] {}読み取りエラー: {}", stream_type, e);
                 break;
+            }
+        }
+    }
+}
+
+/// バッファされた出力を定期的にイベント送信するタスク
+async fn output_flush_task(
+    app_handle: AppHandle,
+    output_buffer: Arc<Mutex<OutputBuffer>>,
+    task_id: String,
+) {
+    let mut timer = interval(Duration::from_millis(16)); // 1/60秒 ≈ 16.67ms
+    
+    loop {
+        timer.tick().await;
+        
+        let outputs = {
+            let mut buffer = output_buffer.lock().await;
+            
+            if buffer.is_empty() {
+                continue;
+            }
+            
+            buffer.drain()
+        };
+        
+        // task_idとstdout/stderr別にグループ化
+        let mut stdout_lines = Vec::new();
+        let mut stderr_lines = Vec::new();
+        
+        for output in outputs {
+            if output.task_id == task_id {
+                if output.is_error {
+                    stderr_lines.push(output.line);
+                } else {
+                    stdout_lines.push(output.line);
+                }
+            }
+        }
+        
+        let current_timestamp = Utc::now();
+        
+        // stdout用のまとめられたイベントを送信
+        if !stdout_lines.is_empty() {
+            let stdout_output = RobocopyOutput {
+                task_id: task_id.clone(),
+                line: stdout_lines.join("\n"),
+                timestamp: current_timestamp,
+                is_error: false,
+            };
+            if let Err(e) = app_handle.emit("robocopy-output", stdout_output) {
+                eprintln!("[ERROR] STDOUTイベント送信失敗: {}", e);
+            }
+        }
+        
+        // stderr用のまとめられたイベントを送信
+        if !stderr_lines.is_empty() {
+            let stderr_output = RobocopyOutput {
+                task_id: task_id.clone(),
+                line: stderr_lines.join("\n"),
+                timestamp: current_timestamp,
+                is_error: true,
+            };
+            if let Err(e) = app_handle.emit("robocopy-output", stderr_output) {
+                eprintln!("[ERROR] STDERRイベント送信失敗: {}", e);
             }
         }
     }
@@ -135,20 +228,31 @@ pub fn start_task(
             let stdout = child.stdout.take().unwrap();
             let stderr = child.stderr.take().unwrap();
 
+            // 出力バッファを作成（stdout/stderr共通）
+            let output_buffer = Arc::new(Mutex::new(OutputBuffer::new()));
+
+            // 出力フラッシュタスクを開始
+            let app_handle_flush = app_handle.clone();
+            let task_id_flush = start_info.task_id.clone();
+            let output_buffer_flush = Arc::clone(&output_buffer);
+            tauri::async_runtime::spawn(async move {
+                output_flush_task(app_handle_flush, output_buffer_flush, task_id_flush).await;
+            });
+
             // stdout タスク
-            let app_handle_stdout = app_handle.clone();
             let task_id_stdout = start_info.task_id.clone();
+            let output_buffer_stdout = Arc::clone(&output_buffer);
             tauri::async_runtime::spawn(async move {
                 let reader = BufReader::new(stdout);
-                handle_output_stream(reader, app_handle_stdout, task_id_stdout, false).await;
+                handle_output_stream(reader, output_buffer_stdout, task_id_stdout, false).await;
             });
 
             // stderr タスク
-            let app_handle_stderr = app_handle.clone();
             let task_id_stderr = start_info.task_id.clone();
+            let output_buffer_stderr = Arc::clone(&output_buffer);
             tauri::async_runtime::spawn(async move {
                 let reader = BufReader::new(stderr);
-                handle_output_stream(reader, app_handle_stderr, task_id_stderr, true).await;
+                handle_output_stream(reader, output_buffer_stderr, task_id_stderr, true).await;
             });
 
             let task_id_clone = start_info.task_id.clone();
