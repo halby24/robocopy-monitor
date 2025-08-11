@@ -583,6 +583,216 @@ class RobocopyService {
 
     return options;
   }
+
+  /**
+   * Robocopyオプション配列をRobocopySettingsオブジェクトに変換
+   *
+   * コマンドライン引数の配列から設定オブジェクトを復元します。
+   * buildRobocopyOptionsの逆操作を行います。
+   *
+   * @param options - Robocopyコマンドライン引数の配列
+   * @returns 復元されたRobocopySettings
+   *
+   * @example
+   * ```typescript
+   * const settings = service.parseRobocopyOptions(['/MIR', '/V', '/R:3']);
+   * // 結果: { mirror: true, verbose: true, retryCount: 3 }
+   * ```
+   */
+  public parseRobocopyOptions(options: string[]): RobocopySettings {
+    const settings: RobocopySettings = {};
+
+    options.forEach((option) => {
+      const opt = option.trim().toUpperCase();
+      
+      // Copy Options
+      if (opt === '/S') settings.copySubdirs = true;
+      else if (opt === '/E') settings.copyEmptySubdirs = true;
+      else if (opt.startsWith('/LEV:')) {
+        const level = parseInt(opt.substring(5));
+        if (!isNaN(level)) settings.levels = level;
+      }
+      else if (opt === '/MIR') settings.mirror = true;
+      else if (opt === '/MOVE') settings.move = true;
+      else if (opt === '/PURGE') settings.purge = true;
+      
+      // Advanced Copy Options
+      else if (opt === '/ZB') settings.restartableBackup = true;
+      else if (opt === '/J') settings.unbufferedIO = true;
+      else if (opt === '/EFSRAW') settings.efsRaw = true;
+      else if (opt === '/CREATE') settings.createTreeOnly = true;
+      else if (opt === '/FAT') settings.fatFileNames = true;
+      else if (opt === '/256') settings.disableLongPath = true;
+      
+      // File Attributes
+      else if (opt === '/COPYALL') settings.copyAll = true;
+      else if (opt === '/SEC') settings.sec = true;
+      else if (opt.startsWith('/COPY:')) {
+        const flags = opt.substring(6);
+        if (flags.includes('D')) settings.copyData = true;
+        if (flags.includes('A')) settings.copyAttributes = true;
+        if (flags.includes('T')) settings.copyTimestamps = true;
+        if (flags.includes('S')) settings.copySecurity = true;
+        if (flags.includes('O')) settings.copyOwnership = true;
+        if (flags.includes('U')) settings.copyAuditing = true;
+        if (flags.includes('X')) settings.copyExtendedAttributes = true;
+      }
+      else if (opt === '/NOCOPY') settings.noCopy = true;
+      else if (opt === '/SECFIX') settings.fixSecurity = true;
+      else if (opt === '/TIMFIX') settings.fixTimes = true;
+      
+      // Directory Copy Options
+      else if (opt.startsWith('/DCOPY:')) {
+        const flags = opt.substring(7);
+        if (flags.includes('D')) settings.dcopyData = true;
+        if (flags.includes('A')) settings.dcopyAttributes = true;
+        if (flags.includes('T')) settings.dcopyTimestamps = true;
+        if (flags.includes('E')) settings.dcopyExtendedAttributes = true;
+        if (flags.includes('X')) settings.dcopySkipAltDataStreams = true;
+      }
+      else if (opt === '/NODCOPY') settings.noDcopy = true;
+      
+      // File Attributes Modification
+      else if (opt.startsWith('/A+:')) settings.addAttributes = opt.substring(4);
+      else if (opt.startsWith('/A-:')) settings.removeAttributes = opt.substring(4);
+      
+      // File Selection
+      else if (opt.startsWith('/XF ')) {
+        const file = opt.substring(4);
+        settings.excludeFiles = settings.excludeFiles ? `${settings.excludeFiles} ${file}` : file;
+      }
+      else if (opt.startsWith('/XD ')) {
+        const dir = opt.substring(4);
+        settings.excludeDirs = settings.excludeDirs ? `${settings.excludeDirs} ${dir}` : dir;
+      }
+      else if (opt.startsWith('/IA:')) settings.includeAttributes = opt.substring(4);
+      else if (opt.startsWith('/XA:')) settings.excludeAttributes = opt.substring(4);
+      else if (opt === '/XJ') settings.excludeJunctions = true;
+      else if (opt === '/XJD') settings.excludeJunctionDirs = true;
+      else if (opt === '/XJF') settings.excludeJunctionFiles = true;
+      else if (opt === '/IM') settings.includeModified = true;
+      
+      // Date/Size Selection
+      else if (opt.startsWith('/MAXAGE:')) {
+        const age = parseInt(opt.substring(8));
+        if (!isNaN(age)) settings.maxAge = age;
+      }
+      else if (opt.startsWith('/MINAGE:')) {
+        const age = parseInt(opt.substring(8));
+        if (!isNaN(age)) settings.minAge = age;
+      }
+      else if (opt.startsWith('/MAXLAD:')) {
+        const lad = parseInt(opt.substring(8));
+        if (!isNaN(lad)) settings.maxLastAccess = lad;
+      }
+      else if (opt.startsWith('/MINLAD:')) {
+        const lad = parseInt(opt.substring(8));
+        if (!isNaN(lad)) settings.minLastAccess = lad;
+      }
+      else if (opt.startsWith('/MAX:')) settings.maxFileSize = opt.substring(5);
+      else if (opt.startsWith('/MIN:')) settings.minFileSize = opt.substring(5);
+      
+      // Symbolic Links and Junctions
+      else if (opt === '/SJ') settings.copyJunctions = true;
+      else if (opt === '/SL') settings.copySymLinks = true;
+      
+      // Retry Options
+      else if (opt.startsWith('/R:')) {
+        const retry = parseInt(opt.substring(3));
+        if (!isNaN(retry)) settings.retryCount = retry;
+      }
+      else if (opt.startsWith('/W:')) {
+        const wait = parseInt(opt.substring(3));
+        if (!isNaN(wait)) settings.retryWait = wait;
+      }
+      else if (opt === '/REG') settings.saveRetrySettings = true;
+      else if (opt === '/TBD') settings.waitForShareNames = true;
+      
+      // Logging Options
+      else if (opt === '/V') settings.verbose = true;
+      else if (opt === '/NP') settings.noProgress = true;
+      else if (opt === '/L') settings.listOnly = true;
+      else if (opt === '/X') settings.extraFileInfo = true;
+      else if (opt === '/TS') settings.includeTimestamps = true;
+      else if (opt === '/FP') settings.includeFullPath = true;
+      else if (opt === '/BYTES') settings.sizeInBytes = true;
+      else if (opt === '/NS') settings.noSize = true;
+      else if (opt === '/NC') settings.noClass = true;
+      else if (opt === '/NFL') settings.noFileList = true;
+      else if (opt === '/NDL') settings.noDirList = true;
+      else if (opt === '/ETA') settings.showEta = true;
+      else if (opt.startsWith('/LOG:')) settings.logToFile = opt.substring(5);
+      else if (opt.startsWith('/LOG+:')) settings.logAppend = opt.substring(6);
+      else if (opt.startsWith('/UNILOG:')) settings.unilogToFile = opt.substring(8);
+      else if (opt.startsWith('/UNILOG+:')) settings.unilogAppend = opt.substring(9);
+      else if (opt === '/TEE') settings.tee = true;
+      else if (opt === '/NJH') settings.noJobHeader = true;
+      else if (opt === '/NJS') settings.noJobSummary = true;
+      else if (opt === '/UNICODE') settings.unicode = true;
+      
+      // Performance Options
+      else if (opt === '/MT') settings.multiThread = true;
+      else if (opt.startsWith('/MT:')) {
+        settings.multiThread = true;
+        const threads = parseInt(opt.substring(4));
+        if (!isNaN(threads)) settings.threadCount = threads;
+      }
+      else if (opt.startsWith('/IOMAXSIZE:')) settings.ioMaxSize = opt.substring(11);
+      else if (opt.startsWith('/IORATE:')) settings.ioRate = opt.substring(8);
+      else if (opt.startsWith('/THRESHOLD:')) settings.threshold = opt.substring(11);
+      else if (opt === '/NOOFFLOAD') settings.noOffload = true;
+      else if (opt === '/COMPRESS') settings.compress = true;
+      else if (opt === '/SPARSE') settings.sparse = true;
+      
+      // Network Options
+      else if (opt === '/Z') settings.restartable = true;
+      else if (opt === '/B') settings.backup = true;
+      else if (opt.startsWith('/IPG:')) {
+        const gap = parseInt(opt.substring(5));
+        if (!isNaN(gap)) settings.interPacketGap = gap;
+      }
+      
+      // Monitoring Options
+      else if (opt.startsWith('/MON:')) {
+        settings.monitor = true;
+        const interval = parseInt(opt.substring(5));
+        if (!isNaN(interval)) settings.monitorInterval = interval;
+      }
+      else if (opt.startsWith('/MOT:')) {
+        settings.monitor = true;
+        const runs = parseInt(opt.substring(5));
+        if (!isNaN(runs)) settings.monitorRun = runs;
+      }
+      else if (opt.startsWith('/RH:')) settings.runHours = opt.substring(4);
+      else if (opt === '/PF') settings.checkPerFile = true;
+      
+      // Low Free Space Mode
+      else if (opt === '/LFSM') settings.lowFreeSpaceMode = true;
+      else if (opt.startsWith('/LFSM:')) {
+        settings.lowFreeSpaceMode = true;
+        settings.lowFreeSpaceThreshold = opt.substring(6);
+      }
+      
+      // Job Options
+      else if (opt.startsWith('/JOB:')) settings.jobName = opt.substring(5);
+      else if (opt.startsWith('/SAVE:')) settings.saveJob = opt.substring(6);
+      else if (opt === '/QUIT') settings.quit = true;
+      else if (opt === '/NOSD') settings.noSourceDir = true;
+      else if (opt === '/NODD') settings.noDestDir = true;
+      else if (opt.startsWith('/IF ')) settings.includeFollowing = opt.substring(4);
+      
+      // Date/Time Options
+      else if (opt === '/FFT') settings.fatFileTimes = true;
+      else if (opt === '/DST') settings.compensateDst = true;
+      
+      // Handle include files (patterns without / prefix)
+      else if (!opt.startsWith('/') && opt !== '' && !opt.includes(' ')) {
+        settings.includeFiles = settings.includeFiles ? `${settings.includeFiles} ${option}` : option;
+      }
+    });
+
+    return settings;
+  }
 }
 
 /**
