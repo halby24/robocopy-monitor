@@ -361,17 +361,17 @@
             ソースフォルダ:
           </span>
         </label>
-        <div class="join">
+        <div class="join w-full">
           <input
             id="source-{task?.backupTask.id || 'new'}"
             type="text"
             bind:value={editingTask.source}
             placeholder="C:\\source\\folder"
-            class="input input-bordered {task ? 'input-sm' : ''} join-item flex-1"
+            class="input input-bordered {task ? 'input-sm' : ''} join-item w-full"
           />
           <button
             type="button"
-            class="btn btn-neutral {task ? 'btn-sm' : ''} join-item"
+            class="btn btn-neutral {task ? 'btn-sm' : ''} join-item flex-shrink-0"
             onclick={selectSourceFolder}>選択</button
           >
         </div>
@@ -383,17 +383,17 @@
             宛先フォルダ:
           </span>
         </label>
-        <div class="join">
+        <div class="join w-full">
           <input
             id="destination-{task?.backupTask.id || 'new'}"
             type="text"
             bind:value={editingTask.destination}
             placeholder="D:\\backup\\folder"
-            class="input input-bordered {task ? 'input-sm' : ''} join-item flex-1"
+            class="input input-bordered {task ? 'input-sm' : ''} join-item w-full"
           />
           <button
             type="button"
-            class="btn btn-neutral {task ? 'btn-sm' : ''} join-item"
+            class="btn btn-neutral {task ? 'btn-sm' : ''} join-item flex-shrink-0"
             onclick={selectDestinationFolder}>選択</button
           >
         </div>
