@@ -32,4 +32,5 @@ futures = "0.3"
 uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", features = ["serde"] }
 encoding_rs = "0.8"
+robocopy-lib = { path = "../robocopy-lib" }
 

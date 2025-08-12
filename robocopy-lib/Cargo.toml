@@ -1,0 +1,21 @@
+[package]
+name = "robocopy-lib"
+version = "0.1.0"
+edition = "2021"
+authors = ["you"]
+description = "A Rust library for managing Robocopy processes with async output handling and task management"
+license = "MIT"
+keywords = ["robocopy", "windows", "backup", "process", "async"]
+categories = ["os::windows-apis", "filesystem", "command-line-utilities"]
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+encoding_rs = "0.8"
+futures = "0.3"
+
+[dev-dependencies]
+tokio-test = "0.4"

@@ -4,18 +4,18 @@ use std::{
     process::ExitStatus,
     sync::{Arc, Mutex},
 };
-use::tauri::async_runtime::JoinHandle;
+use tokio::task::JoinHandle;
 
 /// Type alias for the complex JoinHandle type
 type TaskJoinHandle = JoinHandle<(String, Result<ExitStatus, io::Error>)>;
 
-/// FuturesUnorderedを使用したJoinMapもどき
-pub struct CustomJoinMap {
+/// カスタムJoinMapもどき - 非同期タスクの管理
+pub struct TaskJoinMap {
     tasks: Arc<Mutex<HashMap<String, TaskJoinHandle>>>,
 }
 
-impl CustomJoinMap {
-    /// 新しいCustomJoinMapを作成
+impl TaskJoinMap {
+    /// 新しいTaskJoinMapを作成
     pub fn new() -> Self {
         Self {
             tasks: Arc::new(Mutex::new(HashMap::new())),
@@ -29,7 +29,7 @@ impl CustomJoinMap {
     {
         let key_clone = key.clone();
         let tasks_clone = self.tasks.clone();
-        let handle = tauri::async_runtime::spawn(async move {
+        let handle = tokio::spawn(async move {
             let result = future.await;
             
             // タスク完了時に自動的にマップから削除
@@ -64,5 +64,11 @@ impl CustomJoinMap {
         } else {
             false
         }
+    }
+}
+
+impl Default for TaskJoinMap {
+    fn default() -> Self {
+        Self::new()
     }
 }
